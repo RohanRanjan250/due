@@ -2,12 +2,18 @@ import { GlassCard } from "@/components/glass/glass-card";
 import { PageHead } from "@/components/glass/page-head";
 import { NotificationSettings, SignOutButton } from "@/components/notifications";
 import { GroupSetting } from "@/components/group-picker";
+import { CalendarFeedSetting } from "@/components/calendar-feed";
+import { feedKey, signFeedToken } from "@/lib/feed";
 import { getMe } from "@/lib/me";
+import { headers } from "next/headers";
 
 export const metadata = { title: "Settings · Due" };
 
 export default async function Settings() {
   const { profile, isAdmin } = await getMe();
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const feedUrl = `${origin}/api/feed/${signFeedToken(profile.id, feedKey())}`;
   const name = profile.name ?? profile.email.split("@")[0];
   const initials = name
     .split(/\s+/)
@@ -50,6 +56,8 @@ export default async function Settings() {
         )}
 
         <NotificationSettings />
+
+        <CalendarFeedSetting url={feedUrl} />
 
         <SignOutButton />
       </div>

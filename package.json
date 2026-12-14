@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --test scripts/feed.test.mjs",
     "test:db": "node supabase/tests/db.test.mjs"
   },
   "dependencies": {
