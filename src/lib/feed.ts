@@ -35,7 +35,7 @@ export function verifyFeedToken(token: string, key: Buffer): string | null {
 
 /** Escapes TEXT values per RFC 5545. */
 export function icsEscape(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 }
 
 /** Folds a line to at most 75 octets, continuing with a space, without splitting a UTF-8 character. */

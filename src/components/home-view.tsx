@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { markDone } from "@/app/(app)/actions";
 import { AnimatePresence, motion } from "motion/react";
@@ -48,8 +48,18 @@ function Tile({ label, dot, count, on, onClick }: { label: string; dot: string; 
   );
 }
 
-export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[]; doneIds: string[]; isAdmin: boolean; now: number }) {
+export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: { posts: Post[]; doneIds: string[]; isAdmin: boolean; now: number }) {
   const [filter, setFilter] = useState<Filter>("all");
+  // Keep time moving while the app stays open: closed deadlines leave the list (they're under Past),
+  // and Today/Tomorrow regroup after midnight. Starts from the server's clock so hydration matches.
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 15_000);
+    return () => clearInterval(t);
+  }, []);
+  const all = useMemo(() => fetched.filter((p) => !p.deadline || new Date(p.deadline).getTime() > now), [fetched, now]);
   // Optimistic done marks on top of what the server sent.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [, start] = useTransition();

@@ -1,0 +1,36 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { deletePost } from "@/app/(app)/actions";
+import { HoldToConfirmButton } from "@/components/spectrumui/hold-to-confirm";
+import { success } from "@/lib/haptics";
+import { reloadIfStale } from "@/lib/stale";
+
+/** Bottom of the edit screen: press and hold to delete the post for everyone. */
+export function DeletePost({ id, back, live }: { id: string; back: string; live: boolean }) {
+  const router = useRouter();
+  return (
+    <div className="mx-auto mt-6 flex max-w-2xl flex-col items-center gap-2">
+      <HoldToConfirmButton
+        size="lg"
+        label="Hold to delete"
+        confirmedLabel="Deleted"
+        resetDelay={0}
+        className="w-full justify-center rounded-full"
+        onConfirm={async () => {
+          try {
+            await deletePost(id);
+            success();
+            toast.success("Deleted");
+            router.replace(back.startsWith("/posts/") ? "/" : back);
+          } catch (e) {
+            if (reloadIfStale(e)) return;
+            toast.error((e as Error).message || "Couldn't delete it. Try again.");
+          }
+        }}
+      />
+      <p className="text-xs text-neutral-500">{live ? "Removes it for everyone and stops its reminders." : "Removes it from the queue."}</p>
+    </div>
+  );
+}

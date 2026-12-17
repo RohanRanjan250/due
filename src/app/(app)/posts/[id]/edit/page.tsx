@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { DeletePost } from "@/components/delete-post";
 import { PostForm } from "@/components/post-form";
 import { getMe, getSession } from "@/lib/me";
 import { toISTParts } from "@/lib/time";
@@ -27,14 +28,17 @@ export default async function EditPost({
   const safeBack = back && back.startsWith("/") && !back.startsWith("//") ? back : "/";
 
   return (
-    <PostForm
-      heading="Edit deadline"
-      minDate="2000-01-01" // editing may keep an earlier date
-      submitLabel="Save"
-      back={safeBack}
-      hint={post.status === "approved" ? (post.deadline ? "Changing the date notifies everyone." : "Adding a date notifies everyone.") : undefined}
-      defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline, audience: post.audience }}
-      groups={profile.groups}
-    />
+    <>
+      <PostForm
+        heading="Edit deadline"
+        minDate="2000-01-01" // editing may keep an earlier date
+        submitLabel="Save"
+        back={safeBack}
+        hint={post.status === "approved" ? (post.deadline ? "Changing the date notifies everyone." : "Adding a date notifies everyone.") : undefined}
+        defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline, audience: post.audience }}
+        groups={profile.groups}
+      />
+      <DeletePost id={post.id} back={safeBack} live={post.status === "approved"} />
+    </>
   );
 }

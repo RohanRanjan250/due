@@ -39,6 +39,9 @@ export function PostForm({
   const [date, setDate] = useState(defaults.date ?? "");
   const [time, setTime] = useState(defaults.time ?? "23:59");
   const [title, setTitle] = useState(defaults.title ?? "");
+  // Controlled: React resets a form after its action runs, which wiped these after a validation error.
+  const [url, setUrl] = useState(defaults.url ?? "");
+  const [note, setNote] = useState(defaults.note ?? "");
   const [audience, setAudience] = useState(defaults.audience ?? "all");
   const subject = subjectOf(title);
 
@@ -79,7 +82,7 @@ export function PostForm({
           <div>
             <Label htmlFor="url">Link</Label>
             <GlowField>
-              <input id="url" name="url" required inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={defaults.url} placeholder="Any link: GitHub, Forms, Classroom, Drive…" className={fieldClass} />
+              <input id="url" name="url" required inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Any link: GitHub, Forms, Classroom, Drive…" className={fieldClass} />
             </GlowField>
           </div>
 
@@ -135,7 +138,7 @@ export function PostForm({
               Note <span className="text-neutral-500">· optional</span>
             </Label>
             <GlowField>
-              <textarea id="note" name="note" rows={3} maxLength={500} defaultValue={defaults.note ?? ""} placeholder="Submit as PDF, one per group…" className={`${fieldClass} resize-none`} />
+              <textarea id="note" name="note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Submit as PDF, one per group…" className={`${fieldClass} resize-none`} />
             </GlowField>
           </div>
 

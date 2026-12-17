@@ -56,27 +56,41 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
   redirect(id ? `${safeBack}${safeBack.includes("?") ? "&" : "?"}flash=saved` : isAdmin ? "/?flash=posted" : "/mine?flash=sent");
 }
 
+/** An update/delete that RLS filtered out (or that hit an already-handled post) changes 0 rows without an error. */
+function changed(data: unknown[] | null, what: string) {
+  if (!data?.length) throw new Error(`Couldn't ${what}: it may have been changed or removed already. Pull down to refresh.`);
+}
+
 export async function approvePost(id: string) {
   const { supabase } = await getSession();
-  const { error } = await supabase.from("posts").update({ status: "approved" }).eq("id", id);
+  const { data: post } = await supabase.from("posts").select("deadline").eq("id", id).maybeSingle();
+  if (post?.deadline && new Date(post.deadline).getTime() < Date.now()) {
+    throw new Error("That deadline has already passed. Edit the date or reject it.");
+  }
+  const { data, error } = await supabase.from("posts").update({ status: "approved" }).eq("id", id).eq("status", "pending").select("id");
   if (error) throw new Error(error.message);
+  changed(data, "approve it");
   revalidatePath("/", "layout");
 }
 
 export async function rejectPost(id: string, reason: string) {
   const { supabase } = await getSession();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("posts")
     .update({ status: "rejected", reject_reason: reason.trim().slice(0, 300) || null })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
   if (error) throw new Error(error.message);
+  changed(data, "reject it");
   revalidatePath("/", "layout");
 }
 
 export async function deletePost(id: string) {
   const { supabase } = await getSession();
-  const { error } = await supabase.from("posts").delete().eq("id", id);
+  const { data, error } = await supabase.from("posts").delete().eq("id", id).select("id");
   if (error) throw new Error(error.message);
+  changed(data, "delete it");
   revalidatePath("/", "layout");
 }
 

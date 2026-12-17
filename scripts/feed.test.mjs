@@ -27,7 +27,7 @@ test("key falls back to the service-role key", () => {
 });
 
 test("escaping", () => {
-  assert.equal(icsEscape("a,b;c\\d\ne"), "a\\,b\;c\\\\d\\ne");
+  assert.equal(icsEscape("a,b;c\\d\ne"), "a\\,b\\;c\\\\d\\ne");
 });
 
 test("folding keeps lines to 75 octets and unfolds back", () => {
