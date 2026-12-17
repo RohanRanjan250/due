@@ -4,6 +4,13 @@ import { GoogleButton } from "./google-button";
 
 export const metadata = { title: "Sign in · Due" };
 
+/** Supabase reports a refused sign-up (wrong account or batch) as a bare database error. */
+function readable(error: string) {
+  if (/database error (saving|creating) new user|not open to/i.test(error))
+    return "Due is only for SST 24BCS. Sign in with your college account (name.24bcs…@sst.scaler.com), not a personal Gmail.";
+  return error;
+}
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   return (
@@ -22,7 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         className="mt-4 max-w-md [&_div]:!mt-0 [&_div]:text-lg [&_div]:!leading-snug [&_div]:font-normal [&_span]:!text-neutral-400 md:[&_div]:text-xl"
       />
       <div className="mt-10 flex w-full max-w-xs flex-col items-center gap-3">
-        {error && <p className="rounded-xl border border-red/25 bg-red/[0.07] px-4 py-2.5 text-sm text-red">{error}</p>}
+        {error && <p className="rounded-xl border border-red/25 bg-red/[0.07] px-4 py-2.5 text-sm text-red">{readable(error)}</p>}
         <GoogleButton />
         <p className="text-xs text-neutral-500">Sign in with your @sst.scaler.com account</p>
       </div>
