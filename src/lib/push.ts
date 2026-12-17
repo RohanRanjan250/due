@@ -2,7 +2,15 @@ import "server-only";
 import webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type PushMessage = { title: string; body: string; url: string; tag?: string; silent?: boolean };
+export type PushMessage = {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+  silent?: boolean;
+  /** Seconds the push service keeps trying an offline phone. Reminders set it so "Due in 2 hours" never lands after the deadline. */
+  ttl?: number;
+};
 
 let configured = false;
 function configure() {
@@ -20,21 +28,27 @@ export async function sendToUsers(admin: SupabaseClient, userIds: string[], msg:
   if (userIds.length === 0) return 0;
   configure();
 
-  const { data: subs, error } = await admin
-    .from("push_subscriptions")
-    .select("endpoint, p256dh, auth")
-    .in("user_id", userIds);
-  if (error) throw new Error(error.message);
+  // The ids go in the URL: ~500 of them overflow the request headers and the whole send fails. 100 per query.
+  const subs: { endpoint: string; p256dh: string; auth: string }[] = [];
+  for (let i = 0; i < userIds.length; i += 100) {
+    const { data, error } = await admin
+      .from("push_subscriptions")
+      .select("endpoint, p256dh, auth")
+      .in("user_id", userIds.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    subs.push(...(data ?? []));
+  }
 
-  const payload = JSON.stringify(msg);
+  const { ttl, ...shown } = msg;
+  const payload = JSON.stringify(shown);
   const dead: string[] = [];
   let sent = 0;
 
   await Promise.all(
-    (subs ?? []).map(async (s) => {
+    subs.map(async (s) => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-          TTL: 60 * 60 * 24,
+          TTL: Math.max(60, Math.min(ttl ?? 86_400, 86_400)),
           urgency: "high",
         });
         sent++;
@@ -46,6 +60,6 @@ export async function sendToUsers(admin: SupabaseClient, userIds: string[], msg:
     }),
   );
 
-  if (dead.length) await admin.from("push_subscriptions").delete().in("endpoint", dead);
+  for (let i = 0; i < dead.length; i += 20) await admin.from("push_subscriptions").delete().in("endpoint", dead.slice(i, i + 20));
   return sent;
 }

@@ -87,6 +87,8 @@ export async function POST(request: NextRequest) {
         const hoursLeft = post?.deadline ? (new Date(post.deadline).getTime() - Date.now()) / 3600e3 : Infinity;
         const skipForQuiet = quiet && ev.kind.startsWith("reminder") && hoursLeft > 3;
         if (msg && quiet) msg.silent = true;
+        // A reminder that reaches a phone after the deadline is just noise.
+        if (msg && ev.kind.startsWith("reminder") && Number.isFinite(hoursLeft)) msg.ttl = Math.floor(hoursLeft * 3600);
 
         if (post && msg && stillRelevant && !closed && !skipForQuiet) {
           let audience: string[] = [];
