@@ -16,6 +16,9 @@ self.addEventListener("push", (event) => {
       icon: "/icons/due-192.png",
       badge: "/icons/due-badge-96.png",
       silent: !!data.silent, // quiet hours (1-7 AM): no sound or vibration
+      // Reminders reuse one tag per post, so a new one replaces the last. Without renotify,
+      // Android shows the replacement silently: "Due in 3 hours" would make no sound.
+      renotify: !!data.tag && !data.silent,
       data: { url: data.url || "/" },
     }),
   );
@@ -30,7 +33,8 @@ self.addEventListener("notificationclick", (event) => {
       for (const w of windows) {
         if (new URL(w.url).origin === self.location.origin) {
           await w.focus();
-          return w.navigate(target);
+          // navigate() only works on windows this worker controls; otherwise open the page.
+          return w.navigate(target).catch(() => self.clients.openWindow(target));
         }
       }
       return self.clients.openWindow(target);

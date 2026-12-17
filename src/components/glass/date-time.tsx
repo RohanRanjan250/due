@@ -236,7 +236,10 @@ const PRESETS = ["09:00", "12:00", "17:00", "23:59"];
 function Column<T extends number | string>({ items, value, label, onPick, open }: { items: T[]; value: T; label: (v: T) => string; onPick: (v: T) => void; open: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) ref.current?.querySelector<HTMLElement>("[data-sel]")?.scrollIntoView({ block: "center" });
+    // Scroll only this list. scrollIntoView() also scrolled the page on phones, so the screen jumped.
+    const list = ref.current;
+    const sel = list?.querySelector<HTMLElement>("[data-sel]");
+    if (open && list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.offsetHeight / 2;
   }, [open]);
   return (
     <div ref={ref} className="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain px-0.5 [scrollbar-width:none]">

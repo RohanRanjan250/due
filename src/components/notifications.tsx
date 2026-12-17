@@ -142,6 +142,7 @@ function usePush() {
 
   const disable = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       const reg = await within(getRegistration(), 12_000, "The app's background worker didn't start. Reload the page and try again.");
       const sub = await reg.pushManager.getSubscription();
@@ -150,6 +151,8 @@ function usePush() {
         await sub.unsubscribe();
       }
       setStatus("off");
+    } catch (e) {
+      setError((e as Error).message || "Couldn't turn off notifications. Try again.");
     } finally {
       setBusy(false);
     }
