@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DynamicIsland, DynamicIslandView } from "@/components/motion/dynamic-island";
 import { tap } from "@/lib/haptics";
@@ -15,12 +15,13 @@ const IslandCtx = createContext<Ctx | null>(null);
 export function useIslandNext(next: IslandNext | null) {
   const ctx = useContext(IslandCtx);
   const key = next ? `${next.title}|${next.deadline}` : "";
+  const setNext = ctx?.setNext;
   useEffect(() => {
-    if (!ctx) return;
-    ctx.setNext(next);
-    return () => ctx.setNext(null);
+    if (!setNext) return;
+    setNext(next);
+    return () => setNext(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the deadline's identity
-  }, [ctx, key]);
+  }, [setNext, key]);
 }
 
 export function useIslandFlash() {
@@ -55,13 +56,17 @@ export function IslandProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
+  // Stable context value. A fresh object here re-ran useIslandNext's effect on every render, which set
+  // state here, which rendered again: an endless loop that starved React, so taps on links did nothing.
+  const ctx = useMemo(() => ({ setNext, flash }), [flash]);
+
   const view = message ? "flash" : open && next ? "next" : null;
   const visible = !!message || !!next;
   const left = next ? timeLeft(next.deadline, now) : null;
   const hot = left?.tone === "urgent";
 
   return (
-    <IslandCtx.Provider value={{ setNext, flash }}>
+    <IslandCtx.Provider value={ctx}>
       {children}
       <div className="pointer-events-none fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] z-50 flex justify-center md:top-4">
         <AnimatePresence>

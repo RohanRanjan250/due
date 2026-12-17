@@ -57,6 +57,10 @@ export const BackgroundBeams = React.memo(
       "M-44 -573C-44 -573 24 -168 488 -41C952 86 1020 491 1020 491",
       "M-37 -581C-37 -581 31 -176 495 -49C959 78 1027 483 1027 483",
     ];
+    // Every beam is animated from JS each frame. Phones get every third one: same look, a third of the work.
+    // (Loaded client-only, so window is available here.)
+    const phone = typeof window !== "undefined" && window.innerWidth < 768;
+    const beams = paths.map((d, i) => ({ d, i })).filter(({ i }) => !phone || i % 3 === 0);
     return (
       <div
         className={cn(
@@ -79,7 +83,7 @@ export const BackgroundBeams = React.memo(
             strokeWidth="0.5"
           ></path>
 
-          {paths.map((path, index) => (
+          {beams.map(({ d: path, i: index }) => (
             <motion.path
               key={`path-` + index}
               d={path}
@@ -89,7 +93,7 @@ export const BackgroundBeams = React.memo(
             ></motion.path>
           ))}
           <defs>
-            {paths.map((path, index) => (
+            {beams.map(({ i: index }) => (
               <motion.linearGradient
                 id={`linearGradient-${index}`}
                 key={`gradient-${index}`}

@@ -30,7 +30,7 @@ export default async function Past() {
       {posts.length === 0 ? (
         <p className="py-16 text-center text-sm text-neutral-500">Deadlines move here once they close.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {posts.map((p) => (
             <DeadlineCard key={p.id} post={p} muted editHref={isAdmin ? `/posts/${p.id}/edit` : undefined} />
           ))}

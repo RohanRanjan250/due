@@ -70,11 +70,11 @@ export function DeadlineCard({
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-neutral-500">
           <span className="inline-flex min-w-0 items-center gap-1">
-            <span className="truncate">{host(post.url)}</span>
+            <span className="min-w-0 truncate">{host(post.url)}</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
               <path d="M7 17 17 7M8 7h9v9" />
             </svg>
-            {showAuthor && post.author_name && <span className="truncate">· {post.author_name}</span>}
+            {showAuthor && post.author_name && <span className="min-w-0 truncate">· {post.author_name}</span>}
           </span>
           <span className="relative z-10 -my-1 flex shrink-0 gap-1.5">
             {editHref && (

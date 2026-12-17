@@ -1,7 +1,6 @@
 "use client";
 import { cn } from "@/lib/utils";
 import { motion } from "motion/react";
-import React from "react";
 
 export const Meteors = ({
   number,
@@ -10,14 +9,16 @@ export const Meteors = ({
   number?: number;
   className?: string;
 }) => {
-  const meteors = new Array(number || 20).fill(true);
+  // Scattered but fixed timings: Math.random() in render re-rolled them on every render (restarting each
+  // meteor) and made the server and browser markup disagree.
+  const meteors = Array.from({ length: number || 20 }, (_, i) => ({ delay: ((i * 37) % 50) / 10, duration: 5 + ((i * 7) % 5) }));
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
     >
-      {meteors.map((el, idx) => {
+      {meteors.map((t, idx) => {
         const meteorCount = number || 20;
         // Calculate position to evenly distribute meteors across container width
         const position = idx * (800 / meteorCount) - 400; // Spread across 800px range, centered
@@ -33,8 +34,8 @@ export const Meteors = ({
             style={{
               top: "-40px", // Start above the container
               left: position + "px",
-              animationDelay: Math.random() * 5 + "s", // Random delay between 0-5s
-              animationDuration: Math.floor(Math.random() * (10 - 5) + 5) + "s", // Keep some randomness in duration
+              animationDelay: t.delay + "s",
+              animationDuration: t.duration + "s",
             }}
           ></span>
         );

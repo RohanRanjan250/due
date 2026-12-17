@@ -99,7 +99,7 @@ export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[];
   return (
     <>
       {/* Bento: hero + four filter tiles */}
-      <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
         <div className="md:col-span-2 md:row-span-2">
           {next ? (
             <NextUp title={next.title} url={next.url} deadline={next.deadline!} when={formatDeadline(next.deadline)} subject={subjectOf(next.title, next.note)} initialNow={now} />
@@ -131,7 +131,7 @@ export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[];
                 <span className="tabular-nums text-neutral-600">{counts[filter]}</span>
               </h3>
               {/* One grid, soonest first: each card already shows its date and countdown. */}
-              <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
                 {shown
                   .flatMap((g) => groups.get(g)!)
                   .map((p, i) => (
@@ -158,7 +158,7 @@ export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[];
             <span className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
             <span className="tabular-nums text-neutral-600">{donePosts.length}</span>
           </h3>
-          <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
             <AnimatePresence initial={false}>
               {donePosts.map((p) => (
                 <motion.div key={p.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
