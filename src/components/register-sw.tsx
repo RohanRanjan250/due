@@ -34,6 +34,8 @@ export function RegisterSW() {
     };
     const checkVersion = async () => {
       if (document.visibilityState !== "visible" || !mine || mine === "dev") return;
+      // Not mid-post: people switch apps to copy the link, and a reload here would throw away the form.
+      if (/^\/(new|posts\/[^/]+\/edit)$/.test(window.location.pathname)) return;
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
         const { build } = await res.json();

@@ -24,6 +24,11 @@ export function Flash() {
     if (island) island(MESSAGES[flash]);
     else toast.success(MESSAGES[flash]);
     success();
+    if (flash === "posted" || flash === "sent") {
+      try {
+        sessionStorage.removeItem("due:new-post-draft"); // the new-post form's draft is now posted
+      } catch {}
+    }
     // Drop ?flash from the address bar without a router navigation. router.replace() here raced the
     // redirect that brought us to this page and left the router stuck: tab-bar taps then did nothing.
     const url = new URL(window.location.href);

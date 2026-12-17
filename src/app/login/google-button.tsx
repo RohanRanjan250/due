@@ -1,11 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GlowButton } from "@/components/glass/buttons";
 import { createClient } from "@/lib/supabase/client";
 
 export function GoogleButton() {
   const [busy, setBusy] = useState(false);
+  // Back from Google's page restores this one from cache with the spinner still going.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => e.persisted && setBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   async function signIn() {
     setBusy(true);

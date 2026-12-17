@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { savePost, type FormState } from "@/app/(app)/actions";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
@@ -14,6 +14,8 @@ import { PageHead } from "@/components/glass/page-head";
 import { Segmented } from "@/components/motion/segmented";
 import { DEFAULT_SUBJECT, subjectOf } from "@/lib/subject";
 import { todayIST } from "@/lib/time";
+
+export const DRAFT_KEY = "due:new-post-draft";
 
 type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean; audience?: string };
 
@@ -45,13 +47,48 @@ export function PostForm({
   const [audience, setAudience] = useState(defaults.audience ?? "all");
   const subject = subjectOf(title);
 
+  // New posts keep a draft for this tab, so a reload (e.g. onto a new version while you were
+  // copying the link from another app) doesn't lose what you typed. Cleared once it's posted.
+  const isNew = !defaults.id;
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!isNew) return;
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");
+      if (d) {
+        setTitle(d.title ?? "");
+        setUrl(d.url ?? "");
+        setNote(d.note ?? "");
+        if (d.date && d.date >= minDate) setDate(d.date);
+        if (d.time) setTime(d.time);
+        if (typeof d.hasDate === "boolean") setHasDate(d.hasDate);
+        if (d.audience) setAudience(d.audience);
+      }
+    } catch {}
+    restored.current = true;
+  }, [isNew, minDate]);
+  useEffect(() => {
+    if (!isNew || !restored.current) return;
+    try {
+      if (title || url || note) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, url, note, date, time, hasDate, audience }));
+      else sessionStorage.removeItem(DRAFT_KEY);
+    } catch {}
+  }, [isNew, title, url, note, date, time, hasDate, audience]);
+
   return (
     <div className="mx-auto max-w-2xl">
       <PageHead
         title={heading}
         subtitle={hint}
         right={
-          <Link href={back} className="mb-1 shrink-0 rounded-full border border-white/10 px-4 py-1.5 text-sm text-neutral-300 hover:bg-white/[0.06]">
+          <Link
+            href={back}
+            onClick={() => {
+              try {
+                if (isNew) sessionStorage.removeItem(DRAFT_KEY); // Cancel means discard
+              } catch {}
+            }}
+            className="mb-1 shrink-0 rounded-full border border-white/10 px-4 py-1.5 text-sm text-neutral-300 hover:bg-white/[0.06]">
             Cancel
           </Link>
         }
