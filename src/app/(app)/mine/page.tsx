@@ -2,20 +2,17 @@ import Link from "next/link";
 import { PageHead } from "@/components/glass/page-head";
 import { MineCard } from "@/components/post-actions";
 import { PullToRefresh } from "@/components/pull-to-refresh";
-import { getSession } from "@/lib/me";
+import { getMe, getSession } from "@/lib/me";
 import type { Post } from "@/lib/types";
 
 export const metadata = { title: "My posts · Due" };
 
 export default async function Mine() {
   const { supabase, userId } = await getSession();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .eq("author_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(50)
-    .returns<Post[]>();
+  const [{ isAdmin }, { data }] = await Promise.all([
+    getMe(),
+    supabase.from("posts").select("*").eq("author_id", userId).order("created_at", { ascending: false }).limit(50).returns<Post[]>(),
+  ]);
   const posts = data ?? [];
 
   return (
@@ -32,7 +29,7 @@ export default async function Mine() {
       ) : (
         <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((p) => (
-            <MineCard key={p.id} post={p} />
+            <MineCard key={p.id} post={p} isAdmin={isAdmin} />
           ))}
         </div>
       )}

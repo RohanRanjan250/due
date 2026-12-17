@@ -60,6 +60,14 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
     return () => clearInterval(t);
   }, []);
   const all = useMemo(() => fetched.filter((p) => !p.deadline || new Date(p.deadline).getTime() > now), [fetched, now]);
+  // Drop a card the moment it closes, not up to 15s later (the hero would sit at 00:00:00 meanwhile).
+  useEffect(() => {
+    const soonest = Math.min(...all.map((p) => (p.deadline ? new Date(p.deadline).getTime() : Infinity)));
+    const wait = soonest - Date.now();
+    if (!Number.isFinite(wait) || wait > 15_000) return;
+    const t = setTimeout(() => setNow(Date.now()), Math.max(0, wait) + 100);
+    return () => clearTimeout(t);
+  }, [all]);
   // Optimistic done marks on top of what the server sent.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [, start] = useTransition();
@@ -198,7 +206,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
             <AnimatePresence initial={false}>
               {donePosts.map((p) => (
                 <motion.div key={p.id} id={`post-${p.id}`} className={ring(p.id)} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-                  <DeadlineCard post={p} done onDone={() => toggle(p)} />
+                  <DeadlineCard post={p} done editHref={editHref(p)} onDone={() => toggle(p)} />
                 </motion.div>
               ))}
             </AnimatePresence>

@@ -17,15 +17,15 @@ export function DeletePost({ id, back, live }: { id: string; back: string; live:
       <HoldToConfirmButton
         key={attempt}
         size="lg"
-        label="Hold to delete"
-        confirmedLabel="Deleted"
+        label={live ? "Hold to delete" : "Hold to withdraw"}
+        confirmedLabel={live ? "Deleted" : "Withdrawn"}
         resetDelay={0}
         className="w-full justify-center rounded-full"
         onConfirm={async () => {
           try {
             await deletePost(id);
             success();
-            toast.success("Deleted");
+            toast.success(live ? "Deleted" : "Withdrawn");
             router.replace(back.startsWith("/posts/") ? "/" : back);
           } catch (e) {
             if (reloadIfStale(e)) return;

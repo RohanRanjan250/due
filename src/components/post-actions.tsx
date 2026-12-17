@@ -96,7 +96,7 @@ const STATUS = {
 } as const;
 
 /** "My posts" card: status, reason, and Edit / Withdraw. */
-export function MineCard({ post }: { post: Post }) {
+export function MineCard({ post, isAdmin = false }: { post: Post; isAdmin?: boolean }) {
   const { gone, run } = useRemovable();
   const s = STATUS[post.status];
   const verb = post.status === "pending" ? "Withdraw" : "Delete";
@@ -114,7 +114,17 @@ export function MineCard({ post }: { post: Post }) {
         showAuthor={false}
         muted={post.status === "rejected"}
         footer={
-          post.status === "approved" ? null : (
+          post.status === "approved" ? (
+            // Admins can still fix their own live posts from here (others' live posts are edited from the feed).
+            isAdmin ? (
+              <Link
+                href={`/posts/${post.id}/edit?back=/mine`}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[15px] font-medium text-neutral-200 hover:bg-white/[0.08]"
+              >
+                Edit
+              </Link>
+            ) : null
+          ) : (
             <div className="space-y-3">
               {post.status === "rejected" && post.reject_reason && (
                 <p className="rounded-xl border border-red/20 bg-red/[0.06] px-3 py-2 text-sm text-red">Reason: {post.reject_reason}</p>

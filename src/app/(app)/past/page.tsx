@@ -32,7 +32,7 @@ export default async function Past() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {posts.map((p) => (
-            <DeadlineCard key={p.id} post={p} muted editHref={isAdmin ? `/posts/${p.id}/edit` : undefined} />
+            <DeadlineCard key={p.id} post={p} muted editHref={isAdmin ? `/posts/${p.id}/edit?back=/past` : undefined} />
           ))}
         </div>
       )}
