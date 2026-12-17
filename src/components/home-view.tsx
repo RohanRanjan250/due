@@ -85,6 +85,30 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
     });
   };
 
+  // "/?post=<id>" (a notification, the AZARO widget): that card, scrolled to and outlined for a moment
+  const [focused, setFocused] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("post");
+    if (!id) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const known = all.some((p) => p.id === id);
+    if (!known) {
+      toast("That deadline has passed or isn't in your list any more.");
+      return;
+    }
+    setFilter("all");
+    setFocused(id);
+    const t1 = setTimeout(() => document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 350);
+    const t2 = setTimeout(() => setFocused(null), 3200);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+    // only on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const ring = (id: string) => (focused === id ? "rounded-[22px] outline outline-2 outline-offset-4 outline-white/50 transition-[outline-color] duration-500" : "rounded-[22px] outline outline-2 outline-offset-4 outline-transparent transition-[outline-color] duration-700");
+
   const { groups, counts } = useMemo(() => {
     const groups = new Map<Group, Post[]>();
     for (const p of posts) {
@@ -147,6 +171,8 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
                   .map((p, i) => (
                     <motion.div
                       key={p.id}
+                      id={`post-${p.id}`}
+                      className={ring(p.id)}
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       whileHover={{ y: -3 }}
@@ -171,7 +197,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
             <AnimatePresence initial={false}>
               {donePosts.map((p) => (
-                <motion.div key={p.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
+                <motion.div key={p.id} id={`post-${p.id}`} className={ring(p.id)} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
                   <DeadlineCard post={p} done onDone={() => toggle(p)} />
                 </motion.div>
               ))}

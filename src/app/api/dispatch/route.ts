@@ -28,7 +28,7 @@ function message(kind: string, p: Post): PushMessage | null {
       return {
         title: p.audience === "bits" ? "📌 New BITS assignment" : p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline",
         body: `${p.title} · ${due}`,
-        url: "/",
+        url: `/?post=${p.id}`,
         tag,
       };
     case "rejected":
@@ -39,18 +39,18 @@ function message(kind: string, p: Post): PushMessage | null {
         tag,
       };
     case "deadline_set":
-      return { title: "Deadline announced", body: `${p.title} · ${due}`, url: "/", tag };
+      return { title: "Deadline announced", body: `${p.title} · ${due}`, url: `/?post=${p.id}`, tag };
     case "deadline_changed":
-      return { title: "Deadline changed", body: `${p.title} · now ${due}`, url: "/", tag };
+      return { title: "Deadline changed", body: `${p.title} · now ${due}`, url: `/?post=${p.id}`, tag };
     case "reminder_24h":
-      return { title: "Due in 24 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag };
+      return { title: "Due in 24 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: `/?post=${p.id}`, tag };
     case "reminder": {
       // Every 3 hours during the last 24.
       const hours = p.deadline ? Math.max(1, Math.round((new Date(p.deadline).getTime() - Date.now()) / 3600e3)) : 0;
-      return { title: `${hours <= 3 ? "⏰ " : ""}Due in ${hours} ${hours === 1 ? "hour" : "hours"}`, body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag: `${p.id}:reminder` };
+      return { title: `${hours <= 3 ? "⏰ " : ""}Due in ${hours} ${hours === 1 ? "hour" : "hours"}`, body: `${p.title} · ${formatDeadline(p.deadline)}`, url: `/?post=${p.id}`, tag: `${p.id}:reminder` };
     }
     case "reminder_2h":
-      return { title: "⏰ Due in 2 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag };
+      return { title: "⏰ Due in 2 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: `/?post=${p.id}`, tag };
     default:
       return null;
   }
