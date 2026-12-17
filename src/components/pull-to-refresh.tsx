@@ -24,7 +24,9 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
-      startY.current = window.scrollY <= 0 ? e.touches[0].clientY : null;
+      // Not from popups, sheets or the dock: dragging inside those isn't a pull on the page.
+      const inOverlay = (e.target as Element | null)?.closest?.('[role="dialog"], .fixed');
+      startY.current = window.scrollY <= 0 && !inOverlay ? e.touches[0].clientY : null;
     };
     const onMove = (e: TouchEvent) => {
       if (startY.current === null) return;
@@ -52,7 +54,16 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: true });
     window.addEventListener("touchend", onEnd);
+    // The browser took the gesture over (or a call came in): spring back, don't refresh.
+    const onCancel = () => {
+      if (startY.current === null) return; // not our pull (or already refreshing)
+      startY.current = null;
+      armed.current = false;
+      animate(y, 0, { type: "spring", stiffness: 400, damping: 34 });
+    };
+    window.addEventListener("touchcancel", onCancel);
     return () => {
+      window.removeEventListener("touchcancel", onCancel);
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);

@@ -39,7 +39,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const mine = forGroup((posts ?? []) as Post[], profile.group_name);
   const ids = mine.map((p) => p.id);
-  const { data: done } = ids.length ? await db.from("post_done").select("post_id").eq("user_id", userId).in("post_id", ids) : { data: [] };
+  const { data: done } = ids.length ? await db.from("post_done").select("post_id").eq("user_id", userId) : { data: [] };
   const doneIds = new Set((done ?? []).map((d) => d.post_id as string));
   const items = mine
     .filter((p) => !doneIds.has(p.id))
