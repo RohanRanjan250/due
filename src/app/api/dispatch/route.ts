@@ -9,7 +9,7 @@ import type { Post } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-type Event = { id: number; kind: string; post_id: string };
+type Event = { id: number; kind: string; post_id: string; prev_audience?: string | null };
 
 /** Quiet hours, 1 AM to 7 AM in India: routine reminders are skipped and everything else arrives silently. */
 function isQuietHours(now = new Date()) {
@@ -24,6 +24,7 @@ function message(kind: string, p: Post): PushMessage | null {
     case "submitted":
       return { title: "New post to review", body: `${p.title} · by ${p.author_name ?? "someone"}`, url: "/admin", tag };
     case "approved":
+    case "audience_added": // a live post now reaches more people: it's new to them
       return {
         title: p.audience === "bits" ? "📌 New BITS assignment" : p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline",
         body: `${p.title} · ${due}`,
@@ -75,8 +76,11 @@ export async function POST(request: NextRequest) {
       try {
         const { data: post } = await admin.from("posts").select("*").eq("id", ev.post_id).maybeSingle<Post>();
         const msg = post && message(ev.kind, post);
+        if (msg && ev.kind === "audience_added") msg.tag = `${post.id}:approved`;
         // Skip stale events: e.g. a reminder for a post that was un-approved meanwhile.
         const stillRelevant = post && (ev.kind === "submitted" || ev.kind === "rejected" || post.status === "approved");
+        // Widening an already-closed deadline isn't news to anyone.
+        const closed = ev.kind === "audience_added" && !!post?.deadline && new Date(post.deadline).getTime() < Date.now();
 
         // Quiet hours: drop routine reminders (the next 3-hour one comes after 7 AM),
         // but always send the last one when the deadline is 3 hours or less away.
@@ -84,7 +88,7 @@ export async function POST(request: NextRequest) {
         const skipForQuiet = quiet && ev.kind.startsWith("reminder") && hoursLeft > 3;
         if (msg && quiet) msg.silent = true;
 
-        if (post && msg && stillRelevant && !skipForQuiet) {
+        if (post && msg && stillRelevant && !closed && !skipForQuiet) {
           let audience: string[] = [];
           if (ev.kind === "submitted") {
             const { data } = await admin.from("profiles").select("id").eq("role", "admin");
@@ -93,10 +97,12 @@ export async function POST(request: NextRequest) {
             audience = post.author_id ? [post.author_id] : [];
           } else {
             // Everyone in the batch, or only the post's group.
-            let who = admin.from("profiles").select("id").eq("batch", post.batch);
+            let who = admin.from("profiles").select("id, group_name").eq("batch", post.batch);
             if (post.audience && !WHOLE_BATCH.includes(post.audience)) who = who.eq("group_name", post.audience);
-            const { data } = await who;
-            audience = (data ?? []).map((r) => r.id);
+            const { data } = await who.returns<{ id: string; group_name: string | null }[]>();
+            // Widened from one group: everyone in that group already had it.
+            const had = ev.kind === "audience_added" ? ev.prev_audience : null;
+            audience = (data ?? []).filter((r) => !had || r.group_name !== had).map((r) => r.id);
             // Reminders skip people who've marked it done.
             if (ev.kind.startsWith("reminder")) {
               const { data: done } = await admin.from("post_done").select("user_id").eq("post_id", post.id);

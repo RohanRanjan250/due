@@ -36,7 +36,7 @@ await db.exec(`
   create table cron.jobs (name text, sched text, cmd text);
   create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ insert into cron.jobs values (n, s, c); select 1::bigint $$;
 `);
-for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql", "20261130000002_reminders_done_bits.sql"]) {
+for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql", "20261130000002_reminders_done_bits.sql", "20261217000001_audience_added.sql"]) {
   const sql = readFileSync(`${dir}/${f}`, "utf8").replace(/create extension[^;]*;/g, "");
   await db.exec(sql);
 }
@@ -183,6 +183,26 @@ ok((await as(f2, "select * from public.post_done")).length === 0, "can't see oth
 ok((await err(() => as(f2, "insert into public.post_done (user_id, post_id) values ($1, $2)", [f1, p3.id]))) !== null, "can't mark done for someone else");
 await as(f1, "delete from public.post_done where post_id = $1", [p1.id]);
 ok((await as(f1, "select * from public.post_done")).length === 0, "user un-marks done");
+
+// --- widening a live post's audience notifies only the newly included people
+await db.exec("delete from private.outbox");
+const g = (await as(admin, "insert into public.posts (title, url, audience) values ('Group A lab', 'https://a.l', 'A') returning *"))[0];
+await db.exec("delete from private.outbox");
+await as(admin, "update public.posts set audience = 'all' where id = $1", [g.id]);
+await as(admin, "update public.posts set audience = 'bits' where id = $1", [g.id]);
+await as(admin, "update public.posts set audience = 'B' where id = $1", [g.id]);
+await as(admin, "update public.posts set audience = 'A' where id = $1", [g.id]);
+const aud = await q("select kind, prev_audience from private.outbox order by id");
+ok(JSON.stringify(aud) === JSON.stringify([{ kind: "audience_added", prev_audience: "A" }, { kind: "audience_added", prev_audience: "B" }]),
+  "A->all and B->A queue audience_added; all->bits and bits->B add nobody: " + JSON.stringify(aud));
+await db.exec("set role service_role");
+const cl = await q("select * from public.claim_outbox(10)");
+await db.exec("reset role");
+ok(cl.length === 2 && cl.map((c) => c.prev_audience).sort().join() === "A,B", "claim_outbox hands the dispatcher prev_audience " + JSON.stringify(cl));
+const pend = (await as(f1, "insert into public.posts (title, url, audience) values ('pending A', 'https://p.a', 'A') returning *"))[0];
+await db.exec("delete from private.outbox");
+await as(admin, "update public.posts set audience = 'all' where id = $1", [pend.id]);
+ok((await q("select count(*)::int n from private.outbox"))[0].n === 0, "changing a pending post's audience sends nothing");
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);
