@@ -8,7 +8,7 @@ import { success } from "@/lib/haptics";
 
 const MESSAGES: Record<string, string> = {
   sent: "Sent for approval",
-  posted: "Posted. Everyone's been notified.",
+  posted: "Posted. Notifications are on their way.",
   saved: "Changes saved",
 };
 

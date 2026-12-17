@@ -57,7 +57,7 @@ export function QueueCard({ post }: { post: Post }) {
         post={post}
         footer={
           <div className="flex gap-2">
-            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id), "Approved. Everyone's being notified.")}>
+            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id), post.audience === "all" || post.audience === "bits" ? "Approved. Everyone's being notified." : `Approved. Group ${post.audience} is being notified.`)}>
               Approve
             </GlowButton>
             <Link
