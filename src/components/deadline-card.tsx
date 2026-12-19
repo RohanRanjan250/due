@@ -3,7 +3,7 @@ import { Beam } from "@/components/glass/beam";
 import { GlassCard } from "@/components/glass/glass-card";
 import type { Post } from "@/lib/types";
 import { audienceLabel } from "@/lib/groups";
-import { postSubject } from "@/lib/subject";
+import { courseTag } from "@/lib/subject";
 import { formatDeadline, timeLeft } from "@/lib/time";
 import { Countdown } from "./countdown";
 
@@ -33,7 +33,7 @@ export function DeadlineCard({
   done?: boolean;
   onDone?: () => void;
 }) {
-  const s = postSubject(post);
+  const tag = courseTag(post);
   const group = audienceLabel(post.audience);
   const urgent = !muted && !done && !!post.deadline && timeLeft(post.deadline).tone === "urgent";
   const card = (
@@ -41,8 +41,12 @@ export function DeadlineCard({
       <div className="relative flex h-full flex-col p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex min-w-0 items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: s.color, boxShadow: `0 0 10px 1px ${s.color}` }} />
-            <span className="truncate">{s.label}</span>
+            {tag && (
+              <>
+                <span className="size-2 shrink-0 rounded-full" style={{ background: tag.color, boxShadow: `0 0 10px 1px ${tag.color}` }} />
+                <span className="truncate">{tag.label}</span>
+              </>
+            )}
             {group && <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-px text-[10px] tracking-wider text-neutral-300">{group}</span>}
           </span>
           {done ? (

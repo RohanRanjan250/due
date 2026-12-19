@@ -4,18 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
-import { CalendarIcon, GearIcon, PersonIcon, PlusIcon, TrayIcon } from "@/components/ios/icons";
+import { BellTabIcon, CalendarIcon, GearIcon, PersonIcon, PlusIcon, TrayIcon } from "@/components/ios/icons";
 import { tap } from "@/lib/haptics";
 
 type Item = { href: string; title: string; Icon: typeof CalendarIcon; active: boolean; badge?: number; primary?: boolean };
 
-function useItems(isAdmin: boolean, pending: number): Item[] {
+function useItems(isAdmin: boolean, pending: number, feedback: number): Item[] {
   const p = usePathname();
   return [
     { href: "/", title: "Deadlines", Icon: CalendarIcon, active: p === "/" || p === "/past" },
     { href: "/mine", title: "My posts", Icon: PersonIcon, active: p === "/mine" },
     { href: "/new", title: "New deadline", Icon: PlusIcon, active: p === "/new", primary: true },
     ...(isAdmin ? [{ href: "/admin", title: "Queue", Icon: TrayIcon, active: p === "/admin", badge: pending }] : []),
+    ...(isAdmin ? [{ href: "/notifications", title: "Notifications", Icon: BellTabIcon, active: p === "/notifications", badge: feedback }] : []),
     { href: "/settings", title: "Settings", Icon: GearIcon, active: p === "/settings" || p === "/courses" },
   ];
 }
@@ -78,8 +79,8 @@ function DockIcon({ mouseX, item }: { mouseX: MotionValue<number>; item: Item })
   );
 }
 
-export function Nav({ isAdmin, pending }: { isAdmin: boolean; pending: number }) {
-  const items = useItems(isAdmin, pending);
+export function Nav({ isAdmin, pending, feedback }: { isAdmin: boolean; pending: number; feedback: number }) {
+  const items = useItems(isAdmin, pending, feedback);
   const mouseX = useMotionValue(Infinity);
 
   return (

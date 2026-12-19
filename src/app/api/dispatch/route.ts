@@ -12,7 +12,7 @@ export const maxDuration = 60;
 /** Stop taking new events after this long, so a claimed one always has time to finish. */
 const STOP_CLAIMING_MS = 30_000;
 
-type Event = { id: number; kind: string; post_id: string };
+type Event = { id: number; kind: string; post_id: string | null; feedback_id?: string | null };
 
 /** The data, or an error. A failed read must not look like "nobody to notify": the event would be marked sent. */
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
@@ -73,6 +73,9 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const quiet = isQuietHours();
+  /** A batch's admins, except whoever caused the event. */
+  const adminsOf = async (batch: string, except: string | null) =>
+    (must(await admin.from("profiles").select("id").eq("role", "admin").eq("batch", batch)) ?? []).map((r) => r.id as string).filter((id) => id !== except);
   let processed = 0;
   let devices = 0;
   const started = Date.now();
@@ -85,6 +88,16 @@ export async function POST(request: NextRequest) {
 
     for (const ev of events as Event[]) {
       try {
+        if (ev.kind === "feedback") {
+          const f = must(await admin.from("feedback").select("user_id, user_name, body, batch").eq("id", ev.feedback_id!).maybeSingle());
+          if (f) {
+            const msg = { title: "New feedback", body: `${f.user_name ?? "Someone"}: ${f.body.slice(0, 140)}`, url: "/notifications", tag: `feedback:${ev.feedback_id}`, silent: quiet };
+            devices += await sendToUsers(admin, await adminsOf(f.batch, f.user_id), msg);
+          }
+          await admin.rpc("finish_outbox", { ids: [ev.id] });
+          processed++;
+          continue;
+        }
         const post = must(await admin.from("posts").select(POST_FIELDS).eq("id", ev.post_id).maybeSingle<Post>());
         const msg = post && message(ev.kind, post);
         if (msg && ev.kind === "audience_added") msg.tag = `${post.id}:approved`;
@@ -104,8 +117,7 @@ export async function POST(request: NextRequest) {
         if (post && msg && stillRelevant && !closed && !skipForQuiet) {
           let audience: string[] = [];
           if (ev.kind === "submitted") {
-            const admins = must(await admin.from("profiles").select("id").eq("role", "admin").eq("batch", post.batch)) ?? [];
-            audience = admins.map((r) => r.id as string).filter((id) => id !== post.author_id);
+            audience = await adminsOf(post.batch, post.author_id);
           } else if (ev.kind === "rejected") {
             audience = post.author_id ? [post.author_id] : [];
           } else {

@@ -11,7 +11,7 @@ import { GlowingEffect } from "@/components/ui/glowing-effect";
 import { useIslandNext } from "@/components/island";
 import { NextUp } from "@/components/next-up";
 import { unwrap } from "@/lib/action-result";
-import { postSubject } from "@/lib/subject";
+import { courseTag } from "@/lib/subject";
 import { success, tap } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 import { formatDeadline, GROUPS, groupOf, type Group } from "@/lib/time";
@@ -131,10 +131,10 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow, bac
   }, [posts, now]);
 
   const next = posts.find((p) => p.deadline);
-  const nextSubject = next ? postSubject(next) : null;
+  const nextTag = next ? courseTag(next) : null;
   useIslandNext(
-    next && nextSubject
-      ? { title: next.title, url: next.url, deadline: next.deadline!, when: formatDeadline(next.deadline), label: nextSubject.label, color: nextSubject.color }
+    next
+      ? { title: next.title, url: next.url, deadline: next.deadline!, when: formatDeadline(next.deadline), label: nextTag?.label ?? null, color: nextTag?.color ?? "var(--tint)" }
       : null,
   );
   const visible: Group[] = filter === "today" ? ["Today"] : filter === "week" ? ["Today", "Tomorrow", "This week"] : filter === "tba" ? ["Date TBA"] : [...GROUPS];
@@ -147,7 +147,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow, bac
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
         <div className="md:col-span-2 md:row-span-2">
           {next ? (
-            <NextUp title={next.title} url={next.url} deadline={next.deadline!} when={formatDeadline(next.deadline)} subject={postSubject(next)} initialNow={now} />
+            <NextUp title={next.title} url={next.url} deadline={next.deadline!} when={formatDeadline(next.deadline)} tag={nextTag} initialNow={now} />
           ) : (
             <div className="flex h-full min-h-56 flex-col items-center justify-center rounded-[22px] border border-dashed border-white/10 p-8 text-center">
               <p className="text-chrome text-2xl font-bold">You&apos;re all clear.</p>

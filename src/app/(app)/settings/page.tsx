@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/feedback";
 import { GlassCard } from "@/components/glass/glass-card";
 import { PageHead } from "@/components/glass/page-head";
 import { NotificationSettings, SignOutButton } from "@/components/notifications";
@@ -61,6 +62,8 @@ export default async function Settings() {
         <NotificationSettings />
 
         <CalendarFeedSetting url={feedUrl} />
+
+        <FeedbackForm />
 
         <SignOutButton />
       </div>

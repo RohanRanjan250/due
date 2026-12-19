@@ -5,7 +5,7 @@ import { NumberTicker } from "@/components/motion/number-ticker";
 import { Beam } from "@/components/glass/beam";
 import { GlassCard } from "@/components/glass/glass-card";
 import { Meteors } from "@/components/ui/meteors";
-import type { Subject } from "@/lib/subject";
+import type { Tag } from "@/lib/subject";
 
 function parts(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -22,7 +22,7 @@ function Unit({ value, label }: { value: number; label: string }) {
 }
 
 /** The soonest deadline as a hero tile: meteors, glowing border, live countdown. */
-export function NextUp({ title, url, deadline, when, subject, initialNow }: { title: string; url: string; deadline: string; when: string; subject: Subject; initialNow: number }) {
+export function NextUp({ title, url, deadline, when, tag, initialNow }: { title: string; url: string; deadline: string; when: string; tag: Tag | null; initialNow: number }) {
   // Start from the server's timestamp so server and browser render identical digits.
   const [now, setNow] = useState(initialNow);
   useEffect(() => {
@@ -41,7 +41,7 @@ export function NextUp({ title, url, deadline, when, subject, initialNow }: { ti
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full opacity-30 blur-3xl"
-          style={{ background: subject.color }}
+          style={{ background: tag?.color ?? "var(--tint)" }}
         />
         <div className="relative">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium tracking-wide text-neutral-300">
@@ -49,7 +49,7 @@ export function NextUp({ title, url, deadline, when, subject, initialNow }: { ti
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-red opacity-70" />
               <span className="relative inline-flex size-2 rounded-full bg-red" />
             </span>
-            NEXT UP · {subject.label.toUpperCase()}
+            NEXT UP{tag && ` · ${tag.label.toUpperCase()}`}
           </span>
           <h2 className="mt-4 text-2xl leading-tight font-bold text-neutral-50 md:text-3xl">{title}</h2>
           <p className="mt-1 text-sm text-neutral-400">{when}</p>

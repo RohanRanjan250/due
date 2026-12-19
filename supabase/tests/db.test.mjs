@@ -341,5 +341,23 @@ const shared = await add(boss25, "Database Systems", term25.id);
 await as(boss25, "select public.update_course($1, 'DBMS Advanced', $2)", [shared, term25.id]);
 ok((await find(f1, dbms)).name === "Database Systems", "renaming in one batch never renames another batch's course");
 
+// --- feedback
+await db.exec("delete from private.outbox");
+await as(f1, "insert into public.feedback (body) values ($1)", ["  Add a dark mode \n"]);
+const fb = (await as(admin, "select * from public.feedback"))[0];
+ok(fb.body === "Add a dark mode" && fb.user_id === f1 && fb.batch === "24bcs" && fb.user_name === "Amit", "admin reads feedback, trimmed, with who sent it");
+ok((await as(f1, "select * from public.feedback")).length === 0 && (await as(boss25, "select * from public.feedback")).length === 0, "students and other batches' admins can't read it");
+ok((await err(() => as(f1, "insert into public.feedback (body, user_id, batch) values ('x', $1, '25bcs')", [f2]))) !== null, "can't send feedback as someone else");
+ok((await err(() => as(f1, "insert into public.feedback (body) values ('   ')"))) !== null, "empty feedback rejected");
+ok((await err(() => as(admin, "update public.feedback set body = 'edited' where id = $1", [fb.id]))) !== null, "not even an admin can change what was written");
+ok((await as(f1, "update public.feedback set resolved_at = now() where id = $1 returning id", [fb.id]).catch(() => [])).length === 0, "students can't tick it off");
+ok((await as(admin, "update public.feedback set resolved_at = now() where id = $1 returning id", [fb.id])).length === 1, "an admin can");
+await db.exec("reset role; set role service_role");
+const fe = await q("select * from public.claim_outbox(10)");
+await db.exec("reset role");
+ok(fe.length === 1 && fe[0].kind === "feedback" && fe[0].feedback_id === fb.id && fe[0].post_id === null, "it's queued for the admins' phones");
+for (let i = 0; i < 9; i++) await as(f1, "insert into public.feedback (body) values ('again')");
+ok(/lot of feedback/.test(await err(() => as(f1, "insert into public.feedback (body) values ('spam')"))), "at most 10 a day per person");
+
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

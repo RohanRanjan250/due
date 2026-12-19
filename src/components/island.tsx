@@ -6,7 +6,7 @@ import { DynamicIsland, DynamicIslandView } from "@/components/motion/dynamic-is
 import { tap } from "@/lib/haptics";
 import { timeLeft } from "@/lib/time";
 
-export type IslandNext = { title: string; url: string; deadline: string; when: string; label: string; color: string };
+export type IslandNext = { title: string; url: string; deadline: string; when: string; label: string | null; color: string };
 
 type Ctx = { setNext: (n: IslandNext | null) => void; flash: (msg: string) => void };
 const IslandCtx = createContext<Ctx | null>(null);
@@ -109,7 +109,7 @@ export function IslandProvider({ children }: { children: React.ReactNode }) {
                     <span className="flex items-center justify-between text-[11px] font-semibold tracking-[0.18em] text-neutral-500 uppercase">
                       <span className="inline-flex items-center gap-2">
                         <span className="size-1.5 rounded-full" style={{ background: next.color }} />
-                        Next up · {next.label}
+                        Next up{next.label && ` · ${next.label}`}
                       </span>
                       <span className={hot ? "text-red" : "text-neutral-300"}>{left?.label}</span>
                     </span>

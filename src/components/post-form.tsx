@@ -15,7 +15,6 @@ import { PageHead } from "@/components/glass/page-head";
 import { Segmented } from "@/components/motion/segmented";
 import { GENERAL, type MyCourses } from "@/lib/courses";
 import { reach } from "@/lib/groups";
-import { DEFAULT_SUBJECT, subjectOf } from "@/lib/subject";
 import { todayIST } from "@/lib/time";
 
 export const DRAFT_KEY = "due:new-post-draft";
@@ -53,7 +52,6 @@ export function PostForm({
   const [note, setNote] = useState(defaults.note ?? "");
   const [audience, setAudience] = useState(defaults.audience ?? "all");
   const [course, setCourse] = useState(defaults.course ?? "");
-  const subject = subjectOf(title);
   const taken = courses.courses.find((c) => c.id === course)?.name ?? null;
 
   // New posts keep a draft for this tab, so a reload (e.g. onto a new version while you were
@@ -117,14 +115,6 @@ export function PostForm({
             <GlowField>
               <input id="title" name="title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="DSA Assignment 4" className={`${fieldClass} text-lg font-medium`} autoFocus={!defaults.id} />
             </GlowField>
-            <AnimatePresence initial={false}>
-              {!taken && subject !== DEFAULT_SUBJECT && (
-                <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-2 flex items-center gap-2 text-xs text-neutral-400">
-                  <span className="size-1.5 rounded-full" style={{ background: subject.color, boxShadow: `0 0 8px 1px ${subject.color}` }} />
-                  Tagged {subject.label}
-                </motion.p>
-              )}
-            </AnimatePresence>
           </div>
 
           <div>

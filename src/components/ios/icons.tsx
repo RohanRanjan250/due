@@ -45,6 +45,13 @@ export const ChevronLeft = ({ className, size = 20 }: P) => (
     <path d="M10 2 2 10l8 8" />
   </svg>
 );
+/** Outline bell for the tab bar, next to the other line icons. */
+export const BellTabIcon = ({ className, size, filled }: P) => (
+  <svg {...base(size)} strokeWidth={1.8} className={className}>
+    <path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.4L5 15.5a.8.8 0 0 0 .7 1.2h12.6a.8.8 0 0 0 .7-1.2l-1.5-3.1V9A5.5 5.5 0 0 0 12 3.5z" fill={filled ? "currentColor" : "none"} />
+    <path d="M9.8 19.8a2.5 2.5 0 0 0 4.4 0" />
+  </svg>
+);
 export const BellIcon = ({ className, size }: P) => (
   <svg {...base(size)} strokeWidth={0} className={className}>
     <path fill="currentColor" d="M12 2.5a6 6 0 0 0-6 6v3.6l-1.6 3.2A1 1 0 0 0 5.3 17h13.4a1 1 0 0 0 .9-1.5L18 12.1V8.5a6 6 0 0 0-6-6zm-2.6 15.5a2.7 2.7 0 0 0 5.2 0z" />
