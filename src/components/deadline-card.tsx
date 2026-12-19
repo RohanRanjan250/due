@@ -3,7 +3,7 @@ import { Beam } from "@/components/glass/beam";
 import { GlassCard } from "@/components/glass/glass-card";
 import type { Post } from "@/lib/types";
 import { audienceLabel } from "@/lib/groups";
-import { subjectOf } from "@/lib/subject";
+import { postSubject } from "@/lib/subject";
 import { formatDeadline, timeLeft } from "@/lib/time";
 import { Countdown } from "./countdown";
 
@@ -33,17 +33,17 @@ export function DeadlineCard({
   done?: boolean;
   onDone?: () => void;
 }) {
-  const s = subjectOf(post.title, post.note);
+  const s = postSubject(post);
   const group = audienceLabel(post.audience);
   const urgent = !muted && !done && !!post.deadline && timeLeft(post.deadline).tone === "urgent";
   const card = (
     <GlassCard className={muted || done ? "opacity-60" : ""} glow={!muted && !done}>
       <div className="relative flex h-full flex-col p-5">
         <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
-            <span className="size-2 rounded-full" style={{ background: s.color, boxShadow: `0 0 10px 1px ${s.color}` }} />
-            {s.label}
-            {group && <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-px text-[10px] tracking-wider text-neutral-300">{group}</span>}
+          <span className="inline-flex min-w-0 items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: s.color, boxShadow: `0 0 10px 1px ${s.color}` }} />
+            <span className="truncate">{s.label}</span>
+            {group && <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-px text-[10px] tracking-wider text-neutral-300">{group}</span>}
           </span>
           {done ? (
             <span className="inline-flex h-6 items-center gap-1 rounded-full border border-green/30 bg-green/10 px-2.5 text-xs font-medium text-green">

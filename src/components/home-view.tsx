@@ -11,7 +11,7 @@ import { GlowingEffect } from "@/components/ui/glowing-effect";
 import { useIslandNext } from "@/components/island";
 import { NextUp } from "@/components/next-up";
 import { unwrap } from "@/lib/action-result";
-import { subjectOf } from "@/lib/subject";
+import { postSubject } from "@/lib/subject";
 import { success, tap } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 import { formatDeadline, GROUPS, groupOf, type Group } from "@/lib/time";
@@ -49,7 +49,7 @@ function Tile({ label, dot, count, on, onClick }: { label: string; dot: string; 
   );
 }
 
-export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: { posts: Post[]; doneIds: string[]; isAdmin: boolean; now: number }) {
+export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow, back = "/" }: { posts: Post[]; doneIds: string[]; isAdmin: boolean; now: number; back?: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   // Keep time moving while the app stays open: closed deadlines leave the list (they're under Past),
   // and Today/Tomorrow regroup after midnight. Starts from the server's clock so hydration matches.
@@ -99,7 +99,9 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("post");
     if (!id) return;
-    window.history.replaceState(null, "", window.location.pathname);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("post");
+    window.history.replaceState(null, "", url.pathname + url.search);
     const known = all.some((p) => p.id === id);
     if (!known) {
       toast("That deadline has passed or isn't in your list any more.");
@@ -129,7 +131,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
   }, [posts, now]);
 
   const next = posts.find((p) => p.deadline);
-  const nextSubject = next ? subjectOf(next.title, next.note) : null;
+  const nextSubject = next ? postSubject(next) : null;
   useIslandNext(
     next && nextSubject
       ? { title: next.title, url: next.url, deadline: next.deadline!, when: formatDeadline(next.deadline), label: nextSubject.label, color: nextSubject.color }
@@ -137,7 +139,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
   );
   const visible: Group[] = filter === "today" ? ["Today"] : filter === "week" ? ["Today", "Tomorrow", "This week"] : filter === "tba" ? ["Date TBA"] : [...GROUPS];
   const shown = visible.filter((g) => groups.has(g));
-  const editHref = (p: Post) => (isAdmin ? `/posts/${p.id}/edit` : undefined);
+  const editHref = (p: Post) => (isAdmin ? `/posts/${p.id}/edit?back=${encodeURIComponent(back)}` : undefined);
 
   return (
     <>
@@ -145,7 +147,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
         <div className="md:col-span-2 md:row-span-2">
           {next ? (
-            <NextUp title={next.title} url={next.url} deadline={next.deadline!} when={formatDeadline(next.deadline)} subject={subjectOf(next.title, next.note)} initialNow={now} />
+            <NextUp title={next.title} url={next.url} deadline={next.deadline!} when={formatDeadline(next.deadline)} subject={postSubject(next)} initialNow={now} />
           ) : (
             <div className="flex h-full min-h-56 flex-col items-center justify-center rounded-[22px] border border-dashed border-white/10 p-8 text-center">
               <p className="text-chrome text-2xl font-bold">You&apos;re all clear.</p>

@@ -1,6 +1,9 @@
 // Guesses a post's subject from its title (and note) so every card gets a colour and icon.
 // Order matters: the first match wins, so specific subjects come before generic ones.
 
+import { courseName } from "@/lib/courses";
+import type { Post } from "@/lib/types";
+
 export type Subject = { key: string; label: string; emoji: string; color: string };
 
 const RULES: [RegExp, Subject][] = [
@@ -26,6 +29,17 @@ export function subjectOf(title: string, note?: string | null): Subject {
   for (const [re, s] of RULES) if (re.test(title)) return s;
   if (note) for (const [re, s] of RULES) if (re.test(note)) return s;
   return DEFAULT_SUBJECT;
+}
+
+const COURSE_COLORS = ["#7c5cff", "#3b82f6", "#06b6d4", "#14b8a6", "#ec4899", "#f59e0b", "#22c55e", "#f43f5e"];
+
+/** A post's badge: its course if it has one (always the same colour), otherwise a guess from the title. */
+export function postSubject(post: Post): Subject {
+  const name = courseName(post);
+  if (!name) return subjectOf(post.title, post.note);
+  const known = subjectOf(name);
+  const hash = [...name].reduce((n, ch) => (n * 31 + ch.codePointAt(0)!) >>> 0, 7);
+  return { ...known, label: name, color: known === DEFAULT_SUBJECT ? COURSE_COLORS[hash % COURSE_COLORS.length] : known.color };
 }
 
 /** Inline style vars so a card/tile can use its subject colour in both themes. */

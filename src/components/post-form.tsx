@@ -8,16 +8,19 @@ import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-heig
 import { Switch } from "@/components/animate-ui/components/radix/switch";
 import { GlowButton } from "@/components/glass/buttons";
 import { GlassCard } from "@/components/glass/glass-card";
+import { CourseField } from "@/components/course-picker";
 import { DateField, TimeField } from "@/components/glass/date-time";
 import { fieldClass, GlowField, Label } from "@/components/glass/input";
 import { PageHead } from "@/components/glass/page-head";
 import { Segmented } from "@/components/motion/segmented";
+import { GENERAL, type MyCourses } from "@/lib/courses";
+import { reach } from "@/lib/groups";
 import { DEFAULT_SUBJECT, subjectOf } from "@/lib/subject";
 import { todayIST } from "@/lib/time";
 
 export const DRAFT_KEY = "due:new-post-draft";
 
-type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean; audience?: string };
+type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean; audience?: string; course?: string };
 
 export function PostForm({
   defaults = {},
@@ -27,6 +30,8 @@ export function PostForm({
   back = "/",
   hint,
   groups = [],
+  courses,
+  canAddCourse = false,
 }: {
   defaults?: Defaults;
   minDate: string;
@@ -35,6 +40,8 @@ export function PostForm({
   back?: string;
   hint?: string;
   groups?: string[];
+  courses: MyCourses;
+  canAddCourse?: boolean;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(savePost, {});
   const [hasDate, setHasDate] = useState(!(defaults.tba ?? false));
@@ -45,12 +52,15 @@ export function PostForm({
   const [url, setUrl] = useState(defaults.url ?? "");
   const [note, setNote] = useState(defaults.note ?? "");
   const [audience, setAudience] = useState(defaults.audience ?? "all");
+  const [course, setCourse] = useState(defaults.course ?? "");
   const subject = subjectOf(title);
+  const taken = courses.courses.find((c) => c.id === course)?.name ?? null;
 
   // New posts keep a draft for this tab, so a reload (e.g. onto a new version while you were
   // copying the link from another app) doesn't lose what you typed. Cleared once it's posted.
   const isNew = !defaults.id;
   const restored = useRef(false);
+  const known = useRef(new Set(courses.courses.map((c) => c.id))); // a drafted course may be gone by now
   useEffect(() => {
     if (!isNew) return;
     try {
@@ -63,6 +73,7 @@ export function PostForm({
         if (d.time) setTime(d.time);
         if (typeof d.hasDate === "boolean") setHasDate(d.hasDate);
         if (d.audience) setAudience(d.audience);
+        if (d.course === GENERAL || known.current.has(d.course)) setCourse(d.course);
       }
     } catch {}
     restored.current = true;
@@ -70,10 +81,10 @@ export function PostForm({
   useEffect(() => {
     if (!isNew || !restored.current) return;
     try {
-      if (title || url || note) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, url, note, date, time, hasDate, audience }));
+      if (title || url || note) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, url, note, date, time, hasDate, audience, course }));
       else sessionStorage.removeItem(DRAFT_KEY);
     } catch {}
-  }, [isNew, title, url, note, date, time, hasDate, audience]);
+  }, [isNew, title, url, note, date, time, hasDate, audience, course]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -107,13 +118,18 @@ export function PostForm({
               <input id="title" name="title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="DSA Assignment 4" className={`${fieldClass} text-lg font-medium`} autoFocus={!defaults.id} />
             </GlowField>
             <AnimatePresence initial={false}>
-              {subject !== DEFAULT_SUBJECT && (
+              {!taken && subject !== DEFAULT_SUBJECT && (
                 <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-2 flex items-center gap-2 text-xs text-neutral-400">
                   <span className="size-1.5 rounded-full" style={{ background: subject.color, boxShadow: `0 0 8px 1px ${subject.color}` }} />
                   Tagged {subject.label}
                 </motion.p>
               )}
             </AnimatePresence>
+          </div>
+
+          <div>
+            <Label htmlFor="course">Course</Label>
+            <CourseField name="course" value={course} onChange={setCourse} canAdd={canAddCourse} {...courses} />
           </div>
 
           <div>
@@ -137,11 +153,7 @@ export function PostForm({
               ]}
             />
             <p className="mt-2 text-xs text-neutral-500">
-              {audience === "all"
-                ? "Everyone in the batch sees it and gets reminders."
-                : audience === "bits"
-                  ? "A BITS assignment: everyone in the batch sees it, tagged BITS."
-                  : `Only Group ${audience} sees it and gets reminders.`}
+              {reach(audience, taken)} will see it and get reminders.{audience === "bits" && " It's tagged BITS."}
             </p>
           </div>
 

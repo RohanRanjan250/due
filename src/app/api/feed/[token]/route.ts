@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { forGroup } from "@/lib/groups";
+import { courseName, POST_FIELDS } from "@/lib/courses";
 import { buildCalendar, feedKey, verifyFeedToken } from "@/lib/feed";
 import type { Post } from "@/lib/types";
 
@@ -20,30 +20,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!userId) return notFound();
 
   const db = createAdminClient();
-  const { data: profile } = await db.from("profiles").select("email, batch, group_name").eq("id", userId).maybeSingle();
+  const { data: profile } = await db.from("profiles").select("email, batch").eq("id", userId).maybeSingle();
   if (!profile) return notFound();
   // Batches come from the email (name.24bcs10155@sst.scaler.com); it must still agree with the profile.
   const emailBatch = String(profile.email).match(/\.([0-9]{2}[a-z]+)[0-9]+@sst\.scaler\.com$/)?.[1];
   if (!emailBatch || emailBatch !== profile.batch) return notFound();
 
-  const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const { data: posts, error } = await db
-    .from("posts")
-    .select("id, title, url, note, deadline, audience")
-    .eq("batch", profile.batch)
-    .eq("status", "approved")
-    .not("deadline", "is", null)
-    .gte("deadline", since)
-    .order("deadline", { ascending: true });
+  const { data, error } = await db.rpc("feed_posts", { p_user: userId, p_scope: "calendar" }).select(POST_FIELDS);
   if (error) return new NextResponse(null, { status: 500 });
-
-  const mine = forGroup((posts ?? []) as Post[], profile.group_name);
-  const ids = mine.map((p) => p.id);
-  const { data: done } = ids.length ? await db.from("post_done").select("post_id").eq("user_id", userId) : { data: [] };
+  const posts = (data ?? []) as unknown as Post[];
+  const { data: done } = posts.length ? await db.from("post_done").select("post_id").eq("user_id", userId) : { data: [] };
   const doneIds = new Set((done ?? []).map((d) => d.post_id as string));
-  const items = mine
+  const items = posts
     .filter((p) => !doneIds.has(p.id))
-    .map((p) => ({ id: p.id, title: p.title, url: p.url, note: p.note, due_at: new Date(p.deadline!).toISOString() }));
+    .map((p) => ({ id: p.id, title: p.title, url: p.url, note: [courseName(p), p.note].filter(Boolean).join("\n") || null, due_at: new Date(p.deadline!).toISOString() }));
 
   const headers = { "Cache-Control": "private, max-age=300" };
   if (request.nextUrl.searchParams.get("format") === "json") {

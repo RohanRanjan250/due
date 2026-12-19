@@ -1,13 +1,27 @@
 import { Segmented } from "@/components/motion/segmented";
 
-export function FeedTabs({ active }: { active: "upcoming" | "past" }) {
+/** Upcoming / Past, and whose: my courses or the whole batch (?view=batch). */
+export function FeedTabs({ active, everything }: { active: "upcoming" | "past"; everything: boolean }) {
+  const q = everything ? "?view=batch" : "";
+  const path = active === "past" ? "/past" : "/";
   return (
-    <Segmented
-      value={active}
-      options={[
-        { value: "upcoming", label: "Upcoming", href: "/" },
-        { value: "past", label: "Past", href: "/past" },
-      ]}
-    />
+    <div className="flex flex-wrap gap-2 md:justify-end">
+      <Segmented
+        value={everything ? "batch" : "mine"}
+        itemClassName="px-4 whitespace-nowrap"
+        options={[
+          { value: "mine", label: "For me", href: path },
+          { value: "batch", label: "Whole batch", href: `${path}?view=batch` },
+        ]}
+      />
+      <Segmented
+        value={active}
+        itemClassName="px-4"
+        options={[
+          { value: "upcoming", label: "Upcoming", href: `/${q}` },
+          { value: "past", label: "Past", href: `/past${q}` },
+        ]}
+      />
+    </div>
   );
 }

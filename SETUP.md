@@ -67,7 +67,8 @@ Open http://localhost:3000 and sign in with your college account. Your profile b
 
 ```sql
 -- let another batch sign in
-insert into private.allowed_batches (batch) values ('25bcs');
+-- (groups are optional; its 16 terms are created for you)
+insert into private.allowed_batches (batch, groups) values ('25bcs', '{A,B}');
 
 -- make someone an admin (they must have signed in once)
 update public.profiles set role = 'admin' where email = 'name.25bcsNNNNN@sst.scaler.com';
@@ -76,6 +77,16 @@ insert into private.admin_emails (email) values ('name.25bcsNNNNN@sst.scaler.com
 ```
 
 Each batch only sees its own batch's posts, and an admin only manages their own batch.
+
+## Terms and courses
+
+Each batch has 16 terms. Term 1 starts in July of the year it joined, with a new one every 3 months, so in December 2026
+24bcs is in Term 10 and 25bcs in Term 6. An admin sets the real dates as each term comes up:
+**Settings → Your courses → Manage → Edit dates**. Which term is ongoing, upcoming or past follows from the dates.
+
+Only admins add courses; everyone else picks theirs.
+Core courses are on for the whole batch, electives only for people who pick them. To merge two courses,
+edit one and give it the other's name.
 
 ## Checking on notifications
 

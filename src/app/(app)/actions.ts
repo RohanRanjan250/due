@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
+import { GENERAL } from "@/lib/courses";
 import { getMe, getSession } from "@/lib/me";
 import { fromISTParts } from "@/lib/time";
 
@@ -40,8 +41,11 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
     if (!id && new Date(deadline).getTime() < Date.now()) return { error: "That deadline has already passed." };
   }
 
+  const course = String(form.get("course") ?? "");
+  if (!course) return { error: "Pick the course this is for, or General." };
+
   const audience = String(form.get("audience") || "all");
-  const fields = { title, url, note, deadline, audience };
+  const fields = { title, url, note, deadline, audience, offering_id: course === GENERAL ? null : course };
   if (id) {
     const { data, error } = await supabase.from("posts").update(fields).eq("id", id).select("id");
     if (error) return { error: error.message };

@@ -16,7 +16,7 @@ function useItems(isAdmin: boolean, pending: number): Item[] {
     { href: "/mine", title: "My posts", Icon: PersonIcon, active: p === "/mine" },
     { href: "/new", title: "New deadline", Icon: PlusIcon, active: p === "/new", primary: true },
     ...(isAdmin ? [{ href: "/admin", title: "Queue", Icon: TrayIcon, active: p === "/admin", badge: pending }] : []),
-    { href: "/settings", title: "Settings", Icon: GearIcon, active: p === "/settings" },
+    { href: "/settings", title: "Settings", Icon: GearIcon, active: p === "/settings" || p === "/courses" },
   ];
 }
 

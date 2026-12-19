@@ -21,6 +21,8 @@ export type Post = {
   reject_reason: string | null;
   batch: string;
   audience: string; // "all" or a group, e.g. "A"
+  offering_id: string | null; // its course; null = general
+  offering?: { courses: { name: string } | null } | null; // when fetched with POST_FIELDS
   author_id: string | null;
   author_name: string | null;
   created_at: string;
