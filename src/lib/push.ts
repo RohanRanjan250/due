@@ -12,6 +12,11 @@ export type PushMessage = {
   ttl?: number;
 };
 
+/** A phone's push service that doesn't answer is given up on after this long, so it can't hold up everyone else. */
+const PUSH_TIMEOUT_MS = 10_000;
+/** Pushes in flight at once. */
+const PUSH_CONCURRENCY = 100;
+
 let configured = false;
 function configure() {
   if (configured) return;
@@ -44,12 +49,14 @@ export async function sendToUsers(admin: SupabaseClient, userIds: string[], msg:
   const dead: string[] = [];
   let sent = 0;
 
-  await Promise.all(
-    subs.map(async (s) => {
+  const queue = subs.values();
+  const worker = async () => {
+    for (const s of queue) {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
           TTL: Math.max(60, Math.min(ttl ?? 86_400, 86_400)),
           urgency: "high",
+          timeout: PUSH_TIMEOUT_MS,
         });
         sent++;
       } catch (e) {
@@ -57,8 +64,9 @@ export async function sendToUsers(admin: SupabaseClient, userIds: string[], msg:
         if (code === 404 || code === 410) dead.push(s.endpoint);
         else console.error("push failed", code, (e as Error).message);
       }
-    }),
-  );
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PUSH_CONCURRENCY, subs.length) }, worker));
 
   for (let i = 0; i < dead.length; i += 20) await admin.from("push_subscriptions").delete().in("endpoint", dead.slice(i, i + 20));
   return sent;

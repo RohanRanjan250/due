@@ -7,9 +7,27 @@ import type { Post } from "@/lib/types";
 
 // Called by Supabase (pg_net) whenever notifications are queued, and every 5 minutes as a retry.
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
+/** Stop taking new events after this long, so a claimed one always has time to finish. */
+const STOP_CLAIMING_MS = 30_000;
 
 type Event = { id: number; kind: string; post_id: string; prev_audience?: string | null };
+
+/** The data, or an error. A failed read must not look like "nobody to notify": the event would be marked sent. */
+function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Every row of a query, 1000 at a time (Supabase returns at most 1000 per request). */
+async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const got = must(await page(rows.length, rows.length + 999)) ?? [];
+    rows.push(...got);
+    if (got.length < 1000) return rows;
+  }
+}
 
 /** Quiet hours, 1 AM to 7 AM in India: routine reminders are skipped and everything else arrives silently. */
 function isQuietHours(now = new Date()) {
@@ -66,15 +84,17 @@ export async function POST(request: NextRequest) {
   const quiet = isQuietHours();
   let processed = 0;
   let devices = 0;
+  const started = Date.now();
 
-  for (let round = 0; round < 5; round++) {
-    const { data: events, error } = await admin.rpc("claim_outbox", { max_rows: 20 });
+  while (Date.now() - started < STOP_CLAIMING_MS) {
+    // A few at a time: claimed events that don't get their turn have to wait for a retry.
+    const { data: events, error } = await admin.rpc("claim_outbox", { max_rows: 5 });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!events?.length) break;
 
     for (const ev of events as Event[]) {
       try {
-        const { data: post } = await admin.from("posts").select("*").eq("id", ev.post_id).maybeSingle<Post>();
+        const post = must(await admin.from("posts").select("*").eq("id", ev.post_id).maybeSingle<Post>());
         const msg = post && message(ev.kind, post);
         if (msg && ev.kind === "audience_added") msg.tag = `${post.id}:approved`;
         // Skip stale events: e.g. a reminder for a post that was un-approved meanwhile.
@@ -93,23 +113,32 @@ export async function POST(request: NextRequest) {
         if (post && msg && stillRelevant && !closed && !skipForQuiet) {
           let audience: string[] = [];
           if (ev.kind === "submitted") {
-            const { data } = await admin.from("profiles").select("id").eq("role", "admin");
-            audience = (data ?? []).map((r) => r.id).filter((id) => id !== post.author_id);
+            const admins = must(await admin.from("profiles").select("id").eq("role", "admin").eq("batch", post.batch)) ?? [];
+            audience = admins.map((r) => r.id as string).filter((id) => id !== post.author_id);
           } else if (ev.kind === "rejected") {
             audience = post.author_id ? [post.author_id] : [];
           } else {
             // Everyone in the batch, or only the post's group.
-            let who = admin.from("profiles").select("id, group_name").eq("batch", post.batch);
-            if (post.audience && !WHOLE_BATCH.includes(post.audience)) who = who.eq("group_name", post.audience);
-            const { data } = await who.returns<{ id: string; group_name: string | null }[]>();
+            const people = await all<{ id: string; group_name: string | null }>((from, to) => {
+              let who = admin.from("profiles").select("id, group_name").eq("batch", post.batch);
+              if (post.audience && !WHOLE_BATCH.includes(post.audience)) who = who.eq("group_name", post.audience);
+              return who.order("id").range(from, to);
+            });
             // Widened from one group: everyone in that group already had it.
             const had = ev.kind === "audience_added" ? ev.prev_audience : null;
-            audience = (data ?? []).filter((r) => !had || r.group_name !== had).map((r) => r.id);
+            audience = people.filter((r) => !had || r.group_name !== had).map((r) => r.id);
             // Reminders skip people who've marked it done.
             if (ev.kind.startsWith("reminder")) {
-              const { data: done } = await admin.from("post_done").select("user_id").eq("post_id", post.id);
-              const skip = new Set((done ?? []).map((r) => r.user_id));
+              const done = await all<{ user_id: string }>((from, to) =>
+                admin.from("post_done").select("user_id").eq("post_id", post.id).order("user_id").range(from, to),
+              );
+              const skip = new Set(done.map((r) => r.user_id));
               audience = audience.filter((id) => !skip.has(id));
+            }
+            // Posted for the other group: the author isn't in the audience, but still wants to know it was approved.
+            const author = post.author_id;
+            if (ev.kind === "approved" && author && author !== post.approved_by && !audience.includes(author)) {
+              devices += await sendToUsers(admin, [author], { ...msg, title: "Your post is live", url: "/mine" });
             }
           }
           devices += await sendToUsers(admin, audience, msg);
