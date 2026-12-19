@@ -1,8 +1,8 @@
-// Runs both migrations against an in-memory Postgres (PGlite) with stand-ins for
+// Runs every migration against an in-memory Postgres (PGlite) with stand-ins for
 // Supabase auth/roles/pg_net/pg_cron, and checks the access rules and notification events.
 // Run: npm run test:db
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const dir = fileURLToPath(new URL("../migrations", import.meta.url));
@@ -36,7 +36,7 @@ await db.exec(`
   create table cron.jobs (name text, sched text, cmd text);
   create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ insert into cron.jobs values (n, s, c); select 1::bigint $$;
 `);
-for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql", "20261130000002_reminders_done_bits.sql", "20261217000001_audience_added.sql"]) {
+for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
   const sql = readFileSync(`${dir}/${f}`, "utf8").replace(/create extension[^;]*;/g, "");
   await db.exec(sql);
 }
@@ -203,6 +203,29 @@ const pend = (await as(f1, "insert into public.posts (title, url, audience) valu
 await db.exec("delete from private.outbox");
 await as(admin, "update public.posts set audience = 'all' where id = $1", [pend.id]);
 ok((await q("select count(*)::int n from private.outbox"))[0].n === 0, "changing a pending post's audience sends nothing");
+
+// --- admins only run their own batch
+await q("insert into private.allowed_batches (batch) values ('25bcs')");
+await q("insert into private.admin_emails (email) values ('boss.25bcs10001@sst.scaler.com')");
+const boss25 = await signup("boss.25bcs10001@sst.scaler.com", "Boss");
+const secret = (await as(f1, "insert into public.posts (title, url) values ('24 only', 'https://2.4') returning id"))[0];
+ok((await as(boss25, "select id from public.posts")).length === 0, "another batch's admin can't see this batch's posts");
+ok((await as(boss25, "select email from public.profiles")).length === 1, "another batch's admin can't read this batch's emails");
+ok((await as(boss25, "update public.posts set status = 'approved' where id = $1 returning id", [secret.id])).length === 0, "another batch's admin can't approve");
+ok((await as(boss25, "delete from public.posts where id = $1 returning id", [secret.id])).length === 0, "another batch's admin can't delete");
+ok((await as(admin, "select id from public.posts where id = $1", [secret.id])).length === 1, "this batch's admin still can");
+
+// --- edits during review, and corrections to closed posts
+const stamp = async () => (await q("select updated_at::text u from public.posts where id = $1", [secret.id]))[0].u;
+const before = await stamp();
+await as(f1, "update public.posts set audience = 'B' where id = $1", [secret.id]);
+ok((await stamp()) !== before, "changing only the audience moves updated_at");
+await as(admin, "update public.posts set status = 'approved', deadline = now() + interval '3 days' where id = $1", [secret.id]);
+await db.exec("delete from private.outbox");
+await as(admin, "update public.posts set deadline = now() - interval '1 day' where id = $1", [secret.id]);
+ok((await q("select 1 from private.outbox")).length === 0, "moving a deadline into the past notifies nobody");
+await as(admin, "update public.posts set deadline = now() + interval '2 days' where id = $1", [secret.id]);
+ok((await q("select kind from private.outbox"))[0]?.kind === "deadline_changed", "reopening a closed post notifies");
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

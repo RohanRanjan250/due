@@ -5,8 +5,9 @@ Everything here is on free tiers. Do the steps in order; each one needs a value 
 ## 1. Supabase project
 
 1. Go to [supabase.com](https://supabase.com) → **New project**. Pick the **Mumbai (ap-south-1)** region. Save the database password somewhere.
-2. Open **SQL Editor** → **New query**, paste all of `supabase/migrations/20261125000001_schema.sql`, and **Run**.
-3. New query again, paste `supabase/migrations/20261125000002_jobs.sql`, **Run**.
+2. Open **SQL Editor** → **New query** and run **every** file in `supabase/migrations/`, one at a time, in file-name order
+   (the names start with a date, oldest first). The app won't load if any are missing.
+3. Updating an existing project? Run only the files added since your last deploy, **before** deploying the new app version.
 4. **Project Settings → API Keys** (or **Data API**): copy the **Project URL**, the **anon / publishable** key and the **service_role / secret** key into `.env.local`:
 
    ```
@@ -74,7 +75,7 @@ update public.profiles set role = 'admin' where email = 'name.25bcsNNNNN@sst.sca
 insert into private.admin_emails (email) values ('name.25bcsNNNNN@sst.scaler.com');
 ```
 
-Each batch only sees its own batch's posts.
+Each batch only sees its own batch's posts, and an admin only manages their own batch.
 
 ## Checking on notifications
 
