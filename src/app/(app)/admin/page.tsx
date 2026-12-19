@@ -10,11 +10,12 @@ export const metadata = { title: "Queue · Due" };
 
 export default async function AdminQueue() {
   const { supabase } = await getSession();
-  const [{ isAdmin }, { data }] = await Promise.all([
+  const [{ isAdmin }, { data, error }] = await Promise.all([
     getMe(),
     supabase.from("posts").select("*").eq("status", "pending").order("created_at", { ascending: true }).returns<Post[]>(),
   ]);
   if (!isAdmin) notFound();
+  if (error) throw new Error(error.message);
   const posts = data ?? [];
 
   return (

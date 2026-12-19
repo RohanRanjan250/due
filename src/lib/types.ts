@@ -24,5 +24,6 @@ export type Post = {
   author_id: string | null;
   author_name: string | null;
   created_at: string;
+  updated_at: string;
   approved_at: string | null;
 };

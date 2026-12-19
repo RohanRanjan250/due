@@ -24,7 +24,9 @@ export const getSession = cache(async () => {
 export const getMe = cache(async () => {
   const { supabase } = await getSession();
   // public.me() returns the profile plus the groups this batch can pick from, in one call.
-  const { data } = await supabase.rpc("me");
+  const { data, error } = await supabase.rpc("me");
+  // Not a sign-in problem: show the error page (app/error.tsx) instead of bouncing to /login and back.
+  if (error) throw new Error(`Couldn't load the profile: ${error.message}`);
   const profile = data as Profile | null;
   if (!profile) redirect("/login?error=" + encodeURIComponent("Your account isn't set up. Try signing in again."));
   return { supabase, profile, isAdmin: profile.role === "admin" };

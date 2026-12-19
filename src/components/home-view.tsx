@@ -10,6 +10,7 @@ import { DeadlineCard } from "@/components/deadline-card";
 import { GlowingEffect } from "@/components/ui/glowing-effect";
 import { useIslandNext } from "@/components/island";
 import { NextUp } from "@/components/next-up";
+import { unwrap } from "@/lib/action-result";
 import { subjectOf } from "@/lib/subject";
 import { success, tap } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
@@ -80,7 +81,7 @@ export function HomeView({ posts: fetched, doneIds, isAdmin, now: serverNow }: {
     setOverrides((o) => ({ ...o, [p.id]: next }));
     start(async () => {
       try {
-        await markDone(p.id, next);
+        await unwrap(markDone(p.id, next));
         if (next) {
           success();
           toast.success("Done. No more reminders for this one.");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { deletePost } from "@/app/(app)/actions";
 import { HoldToConfirmButton } from "@/components/spectrumui/hold-to-confirm";
+import { unwrap } from "@/lib/action-result";
 import { success } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 
@@ -23,7 +24,7 @@ export function DeletePost({ id, back, live }: { id: string; back: string; live:
         className="w-full justify-center rounded-full"
         onConfirm={async () => {
           try {
-            await deletePost(id);
+            await unwrap(deletePost(id));
             success();
             toast.success(live ? "Deleted" : "Withdrawn");
             router.replace(back.startsWith("/posts/") ? "/" : back);

@@ -12,7 +12,7 @@ export default async function Home() {
   const { supabase, batch } = await getSession();
   const now = Date.now();
 
-  const [{ profile, isAdmin }, { data }, { data: doneRows }] = await Promise.all([
+  const [{ profile, isAdmin }, { data, error }, { data: doneRows }] = await Promise.all([
     getMe(),
     supabase
       .from("posts")
@@ -24,6 +24,7 @@ export default async function Home() {
       .returns<Post[]>(),
     supabase.from("post_done").select("post_id"), // only my own marks (RLS)
   ]);
+  if (error) throw new Error(error.message); // not "nothing due this week"
   const doneIds = (doneRows ?? []).map((r) => r.post_id as string);
   // Fetched in parallel with the profile, then narrowed to everyone's + my group's posts.
   const posts = forGroup(data ?? [], profile.group_name);

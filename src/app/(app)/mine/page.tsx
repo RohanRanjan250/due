@@ -9,10 +9,11 @@ export const metadata = { title: "My posts · Due" };
 
 export default async function Mine() {
   const { supabase, userId } = await getSession();
-  const [{ isAdmin }, { data }] = await Promise.all([
+  const [{ isAdmin }, { data, error }] = await Promise.all([
     getMe(),
     supabase.from("posts").select("*").eq("author_id", userId).order("created_at", { ascending: false }).limit(50).returns<Post[]>(),
   ]);
+  if (error) throw new Error(error.message);
   const posts = data ?? [];
 
   return (
