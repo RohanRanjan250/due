@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { MyCourses } from "@/lib/courses";
 import type { Profile } from "@/lib/types";
 
 /**
@@ -30,4 +31,12 @@ export const getMe = cache(async () => {
   const profile = data as Profile | null;
   if (!profile) redirect("/login?error=" + encodeURIComponent("Your account isn't set up. Try signing in again."));
   return { supabase, profile, isAdmin: profile.role === "admin" };
+});
+
+/** My batch's terms and courses, and which ones I take. Cached per request. */
+export const getCourses = cache(async (): Promise<MyCourses> => {
+  const { supabase } = await getSession();
+  const { data, error } = await supabase.rpc("my_courses");
+  if (error) throw new Error(`Couldn't load courses: ${error.message}`);
+  return data as MyCourses;
 });

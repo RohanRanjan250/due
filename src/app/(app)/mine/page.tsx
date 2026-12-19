@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHead } from "@/components/glass/page-head";
 import { MineCard } from "@/components/post-actions";
 import { PullToRefresh } from "@/components/pull-to-refresh";
+import { POST_FIELDS } from "@/lib/courses";
 import { getMe, getSession } from "@/lib/me";
 import type { Post } from "@/lib/types";
 
@@ -11,7 +12,7 @@ export default async function Mine() {
   const { supabase, userId } = await getSession();
   const [{ isAdmin }, { data, error }] = await Promise.all([
     getMe(),
-    supabase.from("posts").select("*").eq("author_id", userId).order("created_at", { ascending: false }).limit(50).returns<Post[]>(),
+    supabase.from("posts").select(POST_FIELDS).eq("author_id", userId).order("created_at", { ascending: false }).limit(50).returns<Post[]>(),
   ]);
   if (error) throw new Error(error.message);
   const posts = data ?? [];

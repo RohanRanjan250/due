@@ -40,7 +40,7 @@ export function prettyTime(time: string) {
 }
 
 /** Popover that closes on outside tap or Escape. The panel is portalled, so both refs count as "inside". */
-function usePopover() {
+export function usePopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -67,7 +67,7 @@ const look = "rounded-2xl border border-white/10 bg-[#0e0e10]/95 p-3 shadow-[0_2
  * Rendered into <body> so page transitions (which use transforms) can't trap it.
  * Phones: a sheet floating just above the tab bar. Desktop: pinned under the field, following scroll.
  */
-function Floating({ open, anchor, panelRef, align, width, label, children }: { open: boolean; anchor: React.RefObject<HTMLDivElement | null>; panelRef: React.RefObject<HTMLDivElement | null>; align: "left" | "right"; width: number; label: string; children: React.ReactNode }) {
+export function Floating({ open, anchor, panelRef, align, width, label, children }: { open: boolean; anchor: React.RefObject<HTMLDivElement | null>; panelRef: React.RefObject<HTMLDivElement | null>; align: "left" | "right"; width: number; label: string; children: React.ReactNode }) {
   const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const [desktop, setDesktop] = useState(false);
   useLayoutEffect(() => {

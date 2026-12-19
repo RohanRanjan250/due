@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { WHOLE_BATCH } from "@/lib/groups";
+import { courseName, POST_FIELDS } from "@/lib/courses";
+import { audienceLabel } from "@/lib/groups";
 import { sendToUsers, type PushMessage } from "@/lib/push";
 import { formatDeadline } from "@/lib/time";
 import type { Post } from "@/lib/types";
@@ -11,22 +12,12 @@ export const maxDuration = 60;
 /** Stop taking new events after this long, so a claimed one always has time to finish. */
 const STOP_CLAIMING_MS = 30_000;
 
-type Event = { id: number; kind: string; post_id: string; prev_audience?: string | null };
+type Event = { id: number; kind: string; post_id: string };
 
 /** The data, or an error. A failed read must not look like "nobody to notify": the event would be marked sent. */
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
   return data;
-}
-
-/** Every row of a query, 1000 at a time (Supabase returns at most 1000 per request). */
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (;;) {
-    const got = must(await page(rows.length, rows.length + 999)) ?? [];
-    rows.push(...got);
-    if (got.length < 1000) return rows;
-  }
 }
 
 /** Quiet hours, 1 AM to 7 AM in India: routine reminders are skipped and everything else arrives silently. */
@@ -44,7 +35,7 @@ function message(kind: string, p: Post): PushMessage | null {
     case "approved":
     case "audience_added": // a live post now reaches more people: it's new to them
       return {
-        title: p.audience === "bits" ? "📌 New BITS assignment" : p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline",
+        title: ["📌 New deadline", courseName(p), audienceLabel(p.audience)].filter(Boolean).join(" · "),
         body: `${p.title} · ${due}`,
         url: `/?post=${p.id}`,
         tag,
@@ -94,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     for (const ev of events as Event[]) {
       try {
-        const post = must(await admin.from("posts").select("*").eq("id", ev.post_id).maybeSingle<Post>());
+        const post = must(await admin.from("posts").select(POST_FIELDS).eq("id", ev.post_id).maybeSingle<Post>());
         const msg = post && message(ev.kind, post);
         if (msg && ev.kind === "audience_added") msg.tag = `${post.id}:approved`;
         // Skip stale events: e.g. a reminder for a post that was un-approved meanwhile.
@@ -118,24 +109,9 @@ export async function POST(request: NextRequest) {
           } else if (ev.kind === "rejected") {
             audience = post.author_id ? [post.author_id] : [];
           } else {
-            // Everyone in the batch, or only the post's group.
-            const people = await all<{ id: string; group_name: string | null }>((from, to) => {
-              let who = admin.from("profiles").select("id, group_name").eq("batch", post.batch);
-              if (post.audience && !WHOLE_BATCH.includes(post.audience)) who = who.eq("group_name", post.audience);
-              return who.order("id").range(from, to);
-            });
-            // Widened from one group: everyone in that group already had it.
-            const had = ev.kind === "audience_added" ? ev.prev_audience : null;
-            audience = people.filter((r) => !had || r.group_name !== had).map((r) => r.id);
-            // Reminders skip people who've marked it done.
-            if (ev.kind.startsWith("reminder")) {
-              const done = await all<{ user_id: string }>((from, to) =>
-                admin.from("post_done").select("user_id").eq("post_id", post.id).order("user_id").range(from, to),
-              );
-              const skip = new Set(done.map((r) => r.user_id));
-              audience = audience.filter((id) => !skip.has(id));
-            }
-            // Posted for the other group: the author isn't in the audience, but still wants to know it was approved.
+            // Decided in the database by the same rule as the feed (private.can_see).
+            audience = must(await admin.rpc("post_recipients", { p_event: ev.id })) as string[];
+            // Posted for another group or course: the author isn't in the audience, but still wants to know it was approved.
             const author = post.author_id;
             if (ev.kind === "approved" && author && author !== post.approved_by && !audience.includes(author)) {
               devices += await sendToUsers(admin, [author], { ...msg, title: "Your post is live", url: "/mine" });

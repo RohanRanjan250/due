@@ -10,6 +10,8 @@ import { GhostButton, GlowButton } from "@/components/glass/buttons";
 import { PromptAlert } from "@/components/ios/alert";
 import { HoldToConfirmButton } from "@/components/spectrumui/hold-to-confirm";
 import { unwrap, type ActionResult } from "@/lib/action-result";
+import { courseName } from "@/lib/courses";
+import { reach } from "@/lib/groups";
 import { success } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 import type { Post } from "@/lib/types";
@@ -58,7 +60,7 @@ export function QueueCard({ post }: { post: Post }) {
         post={post}
         footer={
           <div className="flex gap-2">
-            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id, post.updated_at), post.audience === "all" || post.audience === "bits" ? "Approved. Everyone's being notified." : `Approved. Group ${post.audience} is being notified.`)}>
+            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id, post.updated_at), `Approved. Notifying: ${reach(post.audience, courseName(post))}.`)}>
               Approve
             </GlowButton>
             <Link

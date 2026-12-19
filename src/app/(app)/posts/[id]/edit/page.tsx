@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { DeletePost } from "@/components/delete-post";
 import { PostForm } from "@/components/post-form";
-import { getMe, getSession } from "@/lib/me";
+import { GENERAL } from "@/lib/courses";
+import { getCourses, getMe, getSession } from "@/lib/me";
 import { toISTParts } from "@/lib/time";
 import type { Post } from "@/lib/types";
 
@@ -16,8 +17,9 @@ export default async function EditPost({
 }) {
   const [{ id }, { back }] = await Promise.all([params, searchParams]);
   const { supabase } = await getSession();
-  const [{ profile, isAdmin }, { data: post }] = await Promise.all([
+  const [{ profile, isAdmin }, courses, { data: post }] = await Promise.all([
     getMe(),
+    getCourses(),
     supabase.from("posts").select("*").eq("id", id).maybeSingle<Post>(),
   ]);
   if (!post) notFound();
@@ -35,8 +37,10 @@ export default async function EditPost({
         submitLabel="Save"
         back={safeBack}
         hint={post.status === "approved" ? (post.deadline ? "Changing the date notifies everyone." : "Adding a date notifies everyone.") : undefined}
-        defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline, audience: post.audience }}
+        defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline, audience: post.audience, course: post.offering_id ?? GENERAL }}
         groups={profile.groups}
+        courses={courses}
+        canAddCourse={isAdmin}
       />
       <DeletePost id={post.id} back={safeBack} live={post.status === "approved"} />
     </>
