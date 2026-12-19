@@ -14,7 +14,7 @@ export function MyCoursesCard({ terms, courses }: MyCourses) {
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-semibold text-neutral-100">Your courses</p>
-            <p className="text-sm text-neutral-500">You see deadlines for these, and general ones.</p>
+            <p className="text-sm text-neutral-500">You only get deadlines and reminders for the courses you pick, plus general ones.</p>
           </div>
           <Link href="/courses" className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/10 bg-white/[0.04] px-5 text-[15px] font-medium text-neutral-200 hover:bg-white/[0.08]">
             Manage
@@ -31,7 +31,7 @@ export function MyCoursesCard({ terms, courses }: MyCourses) {
                   {c.name}
                 </span>
               ))}
-              {taking(t).length === 0 && <span className="text-sm text-neutral-400">None yet. Tap Manage to pick them.</span>}
+              {taking(t).length === 0 && <span className="text-sm text-neutral-400">None picked yet. Tap Manage to pick yours.</span>}
             </div>
           </div>
         ))}

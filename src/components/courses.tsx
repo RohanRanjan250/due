@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addCourse, removeCourse, setTaking, setTermDates, updateCourse, type CourseFields } from "@/app/(app)/course-actions";
 import { Switch } from "@/components/animate-ui/components/radix/switch";
@@ -8,7 +8,7 @@ import { GhostButton, WhiteButton } from "@/components/glass/buttons";
 import { DateField } from "@/components/glass/date-time";
 import { GlassCard } from "@/components/glass/glass-card";
 import { fieldClass, GlowField, Label } from "@/components/glass/input";
-import { Segmented } from "@/components/motion/segmented";
+import { markCoursesSeen } from "@/components/courses-banner";
 import { unwrap, type ActionResult } from "@/lib/action-result";
 import { courseKey, defaultTerm, termDates, termLabel, type Course, type MyCourses, type Term } from "@/lib/courses";
 import { success, tap } from "@/lib/haptics";
@@ -62,18 +62,6 @@ function CourseForm({ terms, initial, submitLabel, busy, onSubmit, onCancel }: {
           ))}
         </select>
       </label>
-      <div>
-        <Segmented
-          value={c.kind}
-          onChange={(kind) => setC({ ...c, kind: kind as CourseFields["kind"] })}
-          className="grid w-full grid-cols-2"
-          options={[
-            { value: "core", label: "Core" },
-            { value: "elective", label: "Elective" },
-          ]}
-        />
-        <p className="mt-2 text-xs text-neutral-500">{c.kind === "core" ? "On for everyone in the batch. People can turn it off." : "Only for people who pick it."}</p>
-      </div>
       <div className="flex gap-2">
         <WhiteButton type="submit" loading={busy} disabled={c.name.trim().length < 2} className="flex-1">
           {submitLabel}
@@ -94,12 +82,7 @@ function CourseRow({ course, terms, isAdmin }: { course: Course; terms: Term[]; 
   return (
     <li className="px-5 py-3.5 md:px-6">
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-neutral-100">{course.name}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className={`${tag} border-white/10 text-neutral-400`}>{course.kind === "core" ? "Core" : "Elective"}</span>
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 truncate font-medium text-neutral-100">{course.name}</p>
         {isAdmin && (
           <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-neutral-300 hover:bg-white/10">
             {editing ? "Close" : "Edit"}
@@ -119,7 +102,7 @@ function CourseRow({ course, terms, isAdmin }: { course: Course; terms: Term[]; 
         <div className="mt-4 border-t border-white/[0.07] pt-4">
           <CourseForm
             terms={terms}
-            initial={{ name: course.name, termId: course.term_id, kind: course.kind }}
+            initial={{ name: course.name, termId: course.term_id }}
             submitLabel="Save"
             busy={busy}
             onCancel={() => setEditing(false)}
@@ -200,6 +183,7 @@ export function CoursesView({ terms, courses, isAdmin, today }: MyCourses & { is
   const [adding, setAdding] = useState(false);
   const { busy, run } = useAction();
   const start = defaultTerm(terms);
+  useEffect(() => markCoursesSeen(courses.map((c) => c.id)), [courses]); // Home only announces ones you haven't seen here
   const of = (t: Term) => courses.filter((c) => c.term_id === t.id);
 
   const upcoming = terms.filter((t) => t.state === "upcoming");
@@ -226,7 +210,7 @@ export function CoursesView({ terms, courses, isAdmin, today }: MyCourses & { is
         (adding ? (
           <GlassCard>
             <div className="p-5 md:p-6">
-              <CourseForm terms={terms} initial={{ name: "", termId: start.id, kind: "core" }} submitLabel="Add course" busy={busy} onSubmit={add} onCancel={() => setAdding(false)} />
+              <CourseForm terms={terms} initial={{ name: "", termId: start.id }} submitLabel="Add course" busy={busy} onSubmit={add} onCancel={() => setAdding(false)} />
             </div>
           </GlassCard>
         ) : (

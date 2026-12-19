@@ -7,9 +7,7 @@ export type Course = {
   id: string;
   name: string;
   term_id: number;
-  kind: "core" | "elective";
-  chosen: boolean; // I've said yes or no (otherwise `taking` is the default)
-  taking: boolean;
+  taking: boolean; // I picked it
 };
 
 export type MyCourses = { terms: Term[]; courses: Course[] };

@@ -39,7 +39,7 @@ export function CourseField({ name, value, onChange, terms, courses, canAdd }: M
   const add = () =>
     start(async () => {
       try {
-        const { id, error } = await addCourse({ name: query, termId: term!.id, kind: "core" });
+        const { id, error } = await addCourse({ name: query, termId: term!.id });
         if (error || !id) throw new Error(error ?? "Couldn't add it. Try again.");
         pick(id);
       } catch (e) {

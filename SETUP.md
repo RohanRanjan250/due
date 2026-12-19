@@ -84,9 +84,9 @@ Each batch has 16 terms. Term 1 starts in July of the year it joined, with a new
 24bcs is in Term 10 and 25bcs in Term 6. An admin sets the real dates as each term comes up:
 **Settings → Your courses → Manage → Edit dates**. Which term is ongoing, upcoming or past follows from the dates.
 
-Only admins add courses; everyone else picks theirs.
-Core courses are on for the whole batch, electives only for people who pick them. To merge two courses,
-edit one and give it the other's name.
+Only admins add courses. Nobody is signed up for anything: each person picks their own courses, and only gets
+deadlines and reminders for those. Posts without a course, including everything posted before courses existed, still
+reach the whole batch. To merge two courses, edit one and give it the other's name.
 
 ## Checking on notifications
 

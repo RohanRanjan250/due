@@ -11,7 +11,7 @@ export default async function Courses() {
   return (
     <PullToRefresh>
       <div className="mx-auto max-w-2xl">
-        <PageHead title="Courses" subtitle="Switch on the ones you take. You'll see and be reminded of their deadlines." />
+        <PageHead title="Courses" subtitle="Switch on every course you take. You only get deadlines and reminders for those." />
         <CoursesView terms={terms} courses={courses} isAdmin={isAdmin} today={todayIST()} />
       </div>
     </PullToRefresh>

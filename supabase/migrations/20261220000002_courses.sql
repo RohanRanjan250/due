@@ -4,8 +4,9 @@
 --   terms             16 per batch (4 a year for 4 years), with editable dates
 --   courses           the catalogue: one row per course name, shared by every batch
 --   course_offerings  a course taught to one batch in one term
---   enrollments       what a person chose (no row = the default: core yes, elective no)
---   posts.offering_id the course a post is for (null = general: forms, events, older posts)
+--   enrollments       the courses a person picked. Nothing is picked for them: core courses differ per student
+--   posts.offering_id the course a post is for (null = general: forms, events, and every
+--                     post from before this migration. Those reach everyone)
 --
 -- Everything is keyed by batch. Opening Due to another batch is still one insert into
 -- private.allowed_batches; its terms are created by a trigger.
@@ -61,7 +62,6 @@ create table public.course_offerings (
   course_id uuid not null references public.courses (id),
   term_id bigint not null references public.terms (id),
   batch text not null, -- always the term's batch; kept here so access rules don't need a join
-  kind text not null default 'core' check (kind in ('core', 'elective')),
   created_at timestamptz not null default now(),
   unique (term_id, course_id)
 );
@@ -70,7 +70,6 @@ create index course_offerings_batch_idx on public.course_offerings (batch);
 create table public.enrollments (
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   offering_id uuid not null references public.course_offerings (id) on delete cascade,
-  taking boolean not null,
   primary key (user_id, offering_id)
 );
 create index enrollments_offering_idx on public.enrollments (offering_id);
@@ -102,7 +101,7 @@ create policy "manage own course choices" on public.enrollments
     and exists (select 1 from public.course_offerings o where o.id = offering_id and o.batch = (select private.my_batch()))
   );
 grant select on public.terms, public.courses, public.course_offerings to authenticated;
-grant select, insert, update, delete on public.enrollments to authenticated;
+grant select, insert, delete on public.enrollments to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Who a post is for. The ONE place this is decided: the feed, Past, the calendar
@@ -112,11 +111,8 @@ grant select, insert, update, delete on public.enrollments to authenticated;
 create function private.can_see(p_user uuid, p_group text, p_audience text, p_offering uuid) returns boolean
 language sql stable as $$
   select (p_group is null or p_audience in ('all', 'bits') or p_audience = p_group)
-     and (p_offering is null or coalesce(
-       (select e.taking from public.enrollments e where e.user_id = p_user and e.offering_id = p_offering),
-       (select o.kind = 'core' from public.course_offerings o where o.id = p_offering),
-       false
-     ))
+     and (p_offering is null or exists (
+       select 1 from public.enrollments e where e.user_id = p_user and e.offering_id = p_offering))
 $$;
 
 -- One person's posts. Scopes: 'upcoming' (and date TBA), 'past' (newest first), 'calendar' (from 2 days ago).
@@ -239,9 +235,7 @@ language sql stable security definer set search_path = '' as $$
       from public.terms t, me, today where t.batch = me.batch),
     'courses', (
       select coalesce(json_agg(json_build_object(
-        'id', o.id, 'name', c.name, 'term_id', o.term_id, 'kind', o.kind,
-        'chosen', e.taking is not null,
-        'taking', coalesce(e.taking, o.kind = 'core')
+        'id', o.id, 'name', c.name, 'term_id', o.term_id, 'taking', e.user_id is not null
       ) order by c.name), '[]')
       from me
       join public.course_offerings o on o.batch = me.batch
@@ -268,7 +262,7 @@ end
 $$;
 
 -- Admins add a course to one of their batch's terms. If it's already there, returns that one.
-create function public.add_course(p_name text, p_term bigint, p_kind text default 'core') returns uuid
+create function public.add_course(p_name text, p_term bigint) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   b text := private.admin_batch();
@@ -282,7 +276,7 @@ begin
     raise exception 'Pick one of your batch''s terms.';
   end if;
   course := private.course_named(p_name);
-  insert into public.course_offerings (course_id, term_id, batch, kind) values (course, p_term, b, p_kind)
+  insert into public.course_offerings (course_id, term_id, batch) values (course, p_term, b)
   on conflict (term_id, course_id) do nothing;
   select id into offering from public.course_offerings where term_id = p_term and course_id = course;
   return offering;
@@ -302,10 +296,10 @@ begin
 end
 $$;
 
--- Admins: fix a course's name, term or type. Giving it the name of a course already in that term
+-- Admins: fix a course's name or term. Giving it the name of a course already in that term
 -- merges the two: posts and people move over. The catalogue row itself is never renamed, because
 -- other batches share it. Returns the course that's left.
-create function public.update_course(p_offering uuid, p_name text, p_term bigint, p_kind text) returns uuid
+create function public.update_course(p_offering uuid, p_name text, p_term bigint) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   o public.course_offerings := private.offering_i_run(p_offering);
@@ -320,16 +314,16 @@ begin
    where term_id = p_term and course_id = course and id <> o.id for update;
 
   if into_id is null then
-    update public.course_offerings set course_id = course, term_id = p_term, kind = p_kind where id = o.id;
+    update public.course_offerings set course_id = course, term_id = p_term where id = o.id;
     return o.id;
   end if;
 
   perform set_config('due.merging', 'on', true); -- the posts aren't news to anyone
   update public.posts set offering_id = into_id where offering_id = o.id;
   perform set_config('due.merging', '', true);
-  insert into public.enrollments (user_id, offering_id, taking)
-  select e.user_id, into_id, e.taking from public.enrollments e where e.offering_id = o.id
-  on conflict (user_id, offering_id) do update set taking = public.enrollments.taking or excluded.taking;
+  insert into public.enrollments (user_id, offering_id)
+  select e.user_id, into_id from public.enrollments e where e.offering_id = o.id
+  on conflict do nothing;
   delete from public.course_offerings where id = o.id;
   return into_id;
 end
@@ -386,13 +380,13 @@ revoke execute on function
   from public;
 revoke execute on function
   public.feed_posts(uuid, text, boolean, int), public.post_recipients(bigint),
-  public.my_posts(text, boolean, int), public.my_courses(), public.add_course(text, bigint, text),
-  public.update_course(uuid, text, bigint, text), public.remove_course(uuid),
+  public.my_posts(text, boolean, int), public.my_courses(), public.add_course(text, bigint),
+  public.update_course(uuid, text, bigint), public.remove_course(uuid),
   public.set_term_dates(bigint, date, date)
   from public, anon, authenticated;
 grant execute on function public.feed_posts(uuid, text, boolean, int), public.post_recipients(bigint) to service_role;
 grant execute on function
-  public.my_posts(text, boolean, int), public.my_courses(), public.add_course(text, bigint, text),
-  public.update_course(uuid, text, bigint, text), public.remove_course(uuid),
+  public.my_posts(text, boolean, int), public.my_courses(), public.add_course(text, bigint),
+  public.update_course(uuid, text, bigint), public.remove_course(uuid),
   public.set_term_dates(bigint, date, date)
   to authenticated;
