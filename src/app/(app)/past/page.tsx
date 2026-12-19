@@ -3,26 +3,21 @@ import { FeedTabs } from "@/components/feed-tabs";
 import { PageHead } from "@/components/glass/page-head";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { getMe, getSession } from "@/lib/me";
-import { forGroup } from "@/lib/groups";
+import { audiencesFor } from "@/lib/groups";
 import type { Post } from "@/lib/types";
 
 export const metadata = { title: "Past · Due" };
 
 export default async function Past() {
   const { supabase, batch } = await getSession();
-  const [{ isAdmin, profile }, { data }] = await Promise.all([
-    getMe(),
-    supabase
-      .from("posts")
-      .select("*")
-      .eq("status", "approved")
-      .eq("batch", batch)
-      .lt("deadline", new Date().toISOString())
-      .order("deadline", { ascending: false })
-      .limit(50)
-      .returns<Post[]>(),
-  ]);
-  const posts = forGroup(data ?? [], profile.group_name);
+  const { isAdmin, profile } = await getMe();
+  let query = supabase.from("posts").select("*").eq("status", "approved").eq("batch", batch).lt("deadline", new Date().toISOString());
+  // Filtered by the database, before the limit: otherwise the other group's posts could use up all 50.
+  const audiences = audiencesFor(profile.group_name);
+  if (audiences) query = query.in("audience", audiences);
+  const { data, error } = await query.order("deadline", { ascending: false }).limit(50).returns<Post[]>();
+  if (error) throw new Error(error.message);
+  const posts = data ?? [];
 
   return (
     <PullToRefresh>

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ActionResult } from "@/lib/action-result";
 import { getMe, getSession } from "@/lib/me";
 import { fromISTParts } from "@/lib/time";
 
@@ -57,23 +58,29 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
 }
 
 /** An update/delete that RLS filtered out (or that hit an already-handled post) changes 0 rows without an error. */
-function changed(data: unknown[] | null, what: string) {
-  if (!data?.length) throw new Error(`Couldn't ${what}: it may have been changed or removed already. Pull down to refresh.`);
-}
+const gone = (what: string): ActionResult => ({ error: `Couldn't ${what}: it may have been changed or removed already. Pull down to refresh.` });
 
-export async function approvePost(id: string) {
+/** Approves the version the admin was looking at (`seen` = its updated_at): an edit made meanwhile isn't approved unread. */
+export async function approvePost(id: string, seen: string): Promise<ActionResult> {
   const { supabase } = await getSession();
-  const { data: post } = await supabase.from("posts").select("deadline").eq("id", id).maybeSingle();
-  if (post?.deadline && new Date(post.deadline).getTime() < Date.now()) {
-    throw new Error("That deadline has already passed. Edit the date or reject it.");
+  const { data: post, error: readError } = await supabase.from("posts").select("deadline, status, updated_at").eq("id", id).maybeSingle();
+  if (readError) return { error: readError.message };
+  if (!post || post.status !== "pending") return gone("approve it");
+  if (post.updated_at !== seen) {
+    revalidatePath("/admin");
+    return { error: "This post was edited after you opened it. Check it again, then approve." };
   }
-  const { data, error } = await supabase.from("posts").update({ status: "approved" }).eq("id", id).eq("status", "pending").select("id");
-  if (error) throw new Error(error.message);
-  changed(data, "approve it");
+  if (post.deadline && new Date(post.deadline).getTime() < Date.now()) {
+    return { error: "That deadline has already passed. Edit the date or reject it." };
+  }
+  const { data, error } = await supabase.from("posts").update({ status: "approved" }).eq("id", id).eq("status", "pending").eq("updated_at", seen).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return gone("approve it");
   revalidatePath("/", "layout");
+  return {};
 }
 
-export async function rejectPost(id: string, reason: string) {
+export async function rejectPost(id: string, reason: string): Promise<ActionResult> {
   const { supabase } = await getSession();
   const { data, error } = await supabase
     .from("posts")
@@ -81,32 +88,36 @@ export async function rejectPost(id: string, reason: string) {
     .eq("id", id)
     .eq("status", "pending")
     .select("id");
-  if (error) throw new Error(error.message);
-  changed(data, "reject it");
+  if (error) return { error: error.message };
+  if (!data?.length) return gone("reject it");
   revalidatePath("/", "layout");
+  return {};
 }
 
-export async function deletePost(id: string) {
+export async function deletePost(id: string): Promise<ActionResult> {
   const { supabase } = await getSession();
   const { data, error } = await supabase.from("posts").delete().eq("id", id).select("id");
-  if (error) throw new Error(error.message);
-  changed(data, "delete it");
+  if (error) return { error: error.message };
+  if (!data?.length) return gone("delete it");
   revalidatePath("/", "layout");
+  return {};
 }
 
-export async function setGroup(group: string) {
+export async function setGroup(group: string): Promise<ActionResult> {
   const { supabase } = await getSession();
   const { error } = await supabase.rpc("set_my_group", { g: group });
-  if (error) throw new Error(error.message);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
+  return {};
 }
 
 /** Tick a deadline off (or undo). Done deadlines stop sending you reminders. */
-export async function markDone(postId: string, done: boolean) {
+export async function markDone(postId: string, done: boolean): Promise<ActionResult> {
   const { supabase } = await getSession();
   const { error } = done
     ? await supabase.from("post_done").upsert({ post_id: postId }, { onConflict: "user_id,post_id", ignoreDuplicates: true })
     : await supabase.from("post_done").delete().eq("post_id", postId);
-  if (error) throw new Error(error.message);
+  if (error) return { error: error.message };
   revalidatePath("/");
+  return {};
 }
