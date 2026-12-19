@@ -9,6 +9,7 @@ import { DeadlineCard } from "@/components/deadline-card";
 import { GhostButton, GlowButton } from "@/components/glass/buttons";
 import { PromptAlert } from "@/components/ios/alert";
 import { HoldToConfirmButton } from "@/components/spectrumui/hold-to-confirm";
+import { unwrap, type ActionResult } from "@/lib/action-result";
 import { success } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 import type { Post } from "@/lib/types";
@@ -17,11 +18,11 @@ import type { Post } from "@/lib/types";
 function useRemovable() {
   const [gone, setGone] = useState(false);
   const [, start] = useTransition();
-  const run = (fn: () => Promise<void>, done: string) => {
+  const run = (fn: () => Promise<ActionResult>, done: string) => {
     setGone(true);
     start(async () => {
       try {
-        await fn();
+        await unwrap(fn());
         success();
         toast.success(done);
       } catch (e) {
@@ -57,7 +58,7 @@ export function QueueCard({ post }: { post: Post }) {
         post={post}
         footer={
           <div className="flex gap-2">
-            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id), post.audience === "all" || post.audience === "bits" ? "Approved. Everyone's being notified." : `Approved. Group ${post.audience} is being notified.`)}>
+            <GlowButton className="flex-1" onClick={() => run(() => approvePost(post.id, post.updated_at), post.audience === "all" || post.audience === "bits" ? "Approved. Everyone's being notified." : `Approved. Group ${post.audience} is being notified.`)}>
               Approve
             </GlowButton>
             <Link
@@ -93,12 +94,14 @@ const STATUS = {
   pending: { label: "Waiting for approval", cls: "border-yellow/30 bg-yellow/10 text-yellow" },
   approved: { label: "Live", cls: "border-green/30 bg-green/10 text-green" },
   rejected: { label: "Not approved", cls: "border-red/30 bg-red/10 text-red" },
+  closed: { label: "Closed", cls: "border-white/10 bg-white/[0.04] text-neutral-400" }, // live, but the deadline has passed
 } as const;
 
 /** "My posts" card: status, reason, and Edit / Withdraw. */
 export function MineCard({ post, isAdmin = false }: { post: Post; isAdmin?: boolean }) {
   const { gone, run } = useRemovable();
-  const s = STATUS[post.status];
+  const closed = post.status === "approved" && !!post.deadline && new Date(post.deadline).getTime() <= Date.now();
+  const s = STATUS[closed ? "closed" : post.status];
   const verb = post.status === "pending" ? "Withdraw" : "Delete";
 
   return (
@@ -112,7 +115,7 @@ export function MineCard({ post, isAdmin = false }: { post: Post; isAdmin?: bool
       <DeadlineCard
         post={post}
         showAuthor={false}
-        muted={post.status === "rejected"}
+        muted={post.status === "rejected" || closed}
         footer={
           post.status === "approved" ? (
             // Admins can still fix their own live posts from here (others' live posts are edited from the feed).

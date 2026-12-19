@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { setGroup } from "@/app/(app)/actions";
 import { Segmented } from "@/components/motion/segmented";
 import { Spinner } from "@/components/ios/spinner";
+import { unwrap } from "@/lib/action-result";
 import { tap } from "@/lib/haptics";
 import { reloadIfStale } from "@/lib/stale";
 
@@ -21,7 +22,7 @@ export function GroupChoice({ groups }: { groups: string[] }) {
     setPicked(g);
     start(async () => {
       try {
-        await setGroup(g);
+        await unwrap(setGroup(g));
         router.replace("/");
       } catch (e) {
         if (reloadIfStale(e)) return;
@@ -74,10 +75,10 @@ export function GroupSetting({ groups, current }: { groups: string[]; current: s
         setValue(g);
         start(async () => {
           try {
-            await setGroup(g);
+            await unwrap(setGroup(g));
             toast.success(`You're in Group ${g}`);
           } catch (e) {
-        if (reloadIfStale(e)) return;
+            if (reloadIfStale(e)) return;
             setValue(prev);
             toast.error((e as Error).message || "Couldn't save that. Try again.");
           }
